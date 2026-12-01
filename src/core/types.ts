@@ -17,8 +17,16 @@ export interface DesktopIconPoint {
   /** Raw Windows IFolderView client coordinates for exact icon position restore. */
   rawX?: number;
   rawY?: number;
+  /** Native OS desktop grid spacing in raw client pixels (when available). */
+  spacingX?: number;
+  spacingY?: number;
   width?: number;
   height?: number;
+}
+
+export interface ArrangeIconsResult {
+  arrangedCount: number;
+  autoArrange: boolean;
 }
 
 export interface SavedIconPosition {
@@ -141,6 +149,8 @@ export interface OverlayCommand {
     | 'start-sweep-step'
     | 'action-completed'
     | 'sweep-finished'
+    | 'arrange-completed'
+    | 'dismiss-arrange-prompt'
     | 'reset-idle'
     | 'summon'
     | 'spawn-dust-bunny'
@@ -153,6 +163,7 @@ export interface OverlayCommand {
   totalSteps?: number;
   success?: boolean;
   summaryText?: string;
+  promptArrange?: boolean;
   spottedFile?: {
     fileName: string;
     filePath: string;

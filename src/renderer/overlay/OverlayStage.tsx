@@ -96,6 +96,8 @@ export const OverlayStage: React.FC = () => {
   const [speech, setSpeech] = useState<string | null>('Hi! Click me to open Sweepie ✨');
   const [hovered, setHovered] = useState(false);
   const [dockPinned, setDockPinned] = useState(false);
+  const [showArrangePrompt, setShowArrangePrompt] = useState(false);
+  const [arrangingIcons, setArrangingIcons] = useState(false);
   const [sandboxIcons, setSandboxIcons] = useState<DesktopIconPoint[]>([]);
   const [activeTargetPath, setActiveTargetPath] = useState<string | null>(null);
   const [particles, setParticles] = useState<Particle[]>([]);
@@ -452,6 +454,7 @@ export const OverlayStage: React.FC = () => {
       if (cmd.type === 'start-sweep-step' && cmd.action) {
         const action: SweepAction = cmd.action;
         isSweepingRef.current = true;
+        setShowArrangePrompt(false);
         clearIdleTimers();
         clearDustBunny();
         lastActiveAtRef.current = performance.now();
@@ -514,6 +517,9 @@ export const OverlayStage: React.FC = () => {
 
         setCharState('celebrate');
         showBubble(cmd.summaryText || pickSpeechLine(manifestRef.current, 'celebrate'), 4500);
+        if (cmd.promptArrange) {
+          setShowArrangePrompt(true);
+        }
         if (settingsRef.current?.soundEnabled) playCelebrateChime();
         spawnBurst(posRef.current.x + 58, posRef.current.y + 42, 26, 'confetti', [
           '#f472b6',
@@ -528,6 +534,29 @@ export const OverlayStage: React.FC = () => {
             setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
           }
         }, 3800);
+      }
+      if (cmd.type === 'dismiss-arrange-prompt') {
+        setShowArrangePrompt(false);
+        setArrangingIcons(false);
+      }
+      if (cmd.type === 'arrange-completed') {
+        setShowArrangePrompt(false);
+        setArrangingIcons(false);
+        lastActiveAtRef.current = performance.now();
+        setCharState('celebrate');
+        showBubble(cmd.summaryText || 'All lined up nice & neat! ✨', 3800);
+        if (settingsRef.current?.soundEnabled) playCelebrateChime();
+        spawnBurst(posRef.current.x + 58, posRef.current.y + 44, 20, 'sparkle', [
+          '#34d399',
+          '#fbbf24',
+          '#f472b6',
+          '#38bdf8'
+        ]);
+        idleTimerRef.current = window.setTimeout(() => {
+          if (!isSweepingRef.current) {
+            setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
+          }
+        }, 2400);
       }
       if (cmd.type === 'reset-idle') {
         isSweepingRef.current = false;
@@ -924,16 +953,48 @@ export const OverlayStage: React.FC = () => {
           />
         </div>
 
-        {(hovered || dockPinned) && (
-          <div className="companion-hover-dock">
-            <button
-              type="button"
-              className="mini-dock-btn"
-              onClick={() => window.sweepie.openPanel()}
-            >
-              ✨ Open Sweepie
-            </button>
+        {showArrangePrompt ? (
+          <div className="arrange-prompt-card">
+            <div className="arrange-prompt-text">Line up icons neatly? ✨</div>
+            <div className="arrange-prompt-actions">
+              <button
+                type="button"
+                className="arrange-yes-btn"
+                disabled={arrangingIcons}
+                onClick={() => {
+                  setArrangingIcons(true);
+                  setCharState('sweep');
+                  if (settingsRef.current?.soundEnabled) playSweepPop();
+                  void window.sweepie.arrangeDesktopIcons();
+                }}
+              >
+                {arrangingIcons ? 'Lining up...' : '✨ Yes'}
+              </button>
+              <button
+                type="button"
+                className="arrange-no-btn"
+                disabled={arrangingIcons}
+                onClick={() => {
+                  setShowArrangePrompt(false);
+                  window.sweepie.dismissArrangePrompt();
+                }}
+              >
+                No
+              </button>
+            </div>
           </div>
+        ) : (
+          (hovered || dockPinned) && (
+            <div className="companion-hover-dock">
+              <button
+                type="button"
+                className="mini-dock-btn"
+                onClick={() => window.sweepie.openPanel()}
+              >
+                ✨ Open Sweepie
+              </button>
+            </div>
+          )
         )}
       </div>
     </div>

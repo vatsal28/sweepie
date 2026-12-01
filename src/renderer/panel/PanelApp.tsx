@@ -53,6 +53,8 @@ export const PanelApp: React.FC = () => {
   const [scanning, setScanning] = useState(false);
   const [sweeping, setSweeping] = useState(false);
   const [undoingId, setUndoingId] = useState<string | null>(null);
+  const [showArrangeBanner, setShowArrangeBanner] = useState(false);
+  const [arranging, setArranging] = useState(false);
   const [progress, setProgress] = useState<SweepProgressEvent | null>(null);
   const [history, setHistory] = useState<UndoSession[]>([]);
   const [toast, setToast] = useState<string | null>(null);
@@ -106,7 +108,16 @@ export const PanelApp: React.FC = () => {
 
     const unsub = window.sweepie.onSweepProgress((ev) => {
       setProgress(ev);
-      if (ev.phase === 'finished' || ev.phase === 'cancelled') {
+      if (ev.phase === 'finished') {
+        setSweeping(false);
+        const okCount =
+          ev.session?.records.filter((r) => r.status !== 'failed').length ?? 0;
+        if (okCount > 0) {
+          setShowArrangeBanner(true);
+        }
+        void refreshHistory();
+        void runScan();
+      } else if (ev.phase === 'cancelled') {
         setSweeping(false);
         void refreshHistory();
         void runScan();
@@ -155,6 +166,23 @@ export const PanelApp: React.FC = () => {
     });
   };
 
+  const handleArrangeIcons = async () => {
+    setArranging(true);
+    try {
+      const res = await window.sweepie.arrangeDesktopIcons();
+      setShowArrangeBanner(false);
+      if (res.autoArrange) {
+        notify('Windows Auto-Arrange is already turned on and organizing icons! ✨');
+      } else if (res.arrangedCount > 0) {
+        notify(`Arranged ${res.arrangedCount} desktop icon(s) into neat columns! ✨`);
+      } else {
+        notify('No desktop icons needed rearranging.');
+      }
+    } finally {
+      setArranging(false);
+    }
+  };
+
   const handleStartSweep = async () => {
     if (!plan) return;
     const selectedCount = plan.actions.filter((a) => a.selected).length;
@@ -162,6 +190,7 @@ export const PanelApp: React.FC = () => {
       notify('Select at least one item to sweep!');
       return;
     }
+    setShowArrangeBanner(false);
     setSweeping(true);
     try {
       const session = await window.sweepie.executeSweep(plan.actions);
@@ -365,6 +394,15 @@ export const PanelApp: React.FC = () => {
                   <RefreshCw size={14} className={scanning ? 'spin' : ''} />
                   {scanning ? 'Scanning...' : 'Rescan'}
                 </button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => void handleArrangeIcons()}
+                  disabled={sweeping || arranging}
+                  title="Arrange desktop folders, shortcuts & files into neat columns"
+                >
+                  📐 {arranging ? 'Arranging...' : 'Arrange Icons'}
+                </button>
                 {settings.mode === 'sandbox' && (
                   <button
                     type="button"
@@ -372,7 +410,7 @@ export const PanelApp: React.FC = () => {
                     onClick={() => void handleResetSandbox()}
                     disabled={sweeping}
                   >
-                    🧪 Refill Sample Clutter
+                    🧪 Refill Clutter
                   </button>
                 )}
               </div>
@@ -388,6 +426,40 @@ export const PanelApp: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* Post-Sweep Yes/No Arrange Prompt Banner */}
+            {showArrangeBanner && !sweeping && (
+              <div className="arrange-banner-card">
+                <div className="arrange-banner-copy">
+                  <strong>✨ Want {activeManifest.name} to line up your icons neatly?</strong>
+                  <span>
+                    Groups your folders, shortcuts, and remaining files into clean columns (still
+                    100% reversible via Full Undo!).
+                  </span>
+                </div>
+                <div className="arrange-banner-btns">
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    disabled={arranging}
+                    onClick={() => void handleArrangeIcons()}
+                  >
+                    {arranging ? 'Arranging...' : '✨ Yes, Arrange Icons'}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    disabled={arranging}
+                    onClick={() => {
+                      setShowArrangeBanner(false);
+                      window.sweepie.dismissArrangePrompt();
+                    }}
+                  >
+                    No thanks
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Live Sweep Progress Bar */}
             {sweeping && progress && (

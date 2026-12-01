@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  ArrangeIconsResult,
   CharacterManifest,
   DesktopIconPoint,
   OverlayCommand,
@@ -18,6 +19,8 @@ export interface SweepieBridge {
   executeSweep: (actions: SweepAction[]) => Promise<UndoSession>;
   cancelSweep: () => Promise<void>;
   notifyArrivedAtIcon: (actionId: string) => void;
+  arrangeDesktopIcons: () => Promise<ArrangeIconsResult>;
+  dismissArrangePrompt: () => void;
   listHistory: () => Promise<UndoSession[]>;
   undoSession: (sessionId: string) => Promise<UndoResult>;
   resetSandbox: () => Promise<DesktopIconPoint[]>;
@@ -44,6 +47,8 @@ const api: SweepieBridge = {
   cancelSweep: () => ipcRenderer.invoke('sweepie:cancel-sweep'),
   notifyArrivedAtIcon: (actionId) =>
     ipcRenderer.send('sweepie:arrived-at-icon', actionId),
+  arrangeDesktopIcons: () => ipcRenderer.invoke('sweepie:arrange-desktop-icons'),
+  dismissArrangePrompt: () => ipcRenderer.send('sweepie:dismiss-arrange-prompt'),
   listHistory: () => ipcRenderer.invoke('sweepie:list-history'),
   undoSession: (sessionId) => ipcRenderer.invoke('sweepie:undo-session', sessionId),
   resetSandbox: () => ipcRenderer.invoke('sweepie:reset-sandbox'),

@@ -15,6 +15,8 @@ interface RawIconPoint {
   y?: number;
   rawX?: number;
   rawY?: number;
+  spacingX?: number;
+  spacingY?: number;
 }
 
 export interface RecycleBinRestoreOutput {
@@ -124,7 +126,15 @@ export async function getWindowsDesktopIcons(
         x: Math.round(converted.x),
         y: Math.round(converted.y),
         rawX: typeof item.rawX === 'number' ? item.rawX : item.x,
-        rawY: typeof item.rawY === 'number' ? item.rawY : item.y
+        rawY: typeof item.rawY === 'number' ? item.rawY : item.y,
+        spacingX:
+          typeof item.spacingX === 'number' && item.spacingX > 20
+            ? item.spacingX
+            : undefined,
+        spacingY:
+          typeof item.spacingY === 'number' && item.spacingY > 20
+            ? item.spacingY
+            : undefined
       });
     }
     return points;

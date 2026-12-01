@@ -11,6 +11,7 @@ import {
   saveSettings
 } from '../core/config';
 import { executeSweepActions } from '../core/executor';
+import { computeNeatIconLayout } from '../core/iconArranger';
 import {
   buildSandboxIconLayout,
   ensureSandboxDesktop,
@@ -440,6 +441,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     } else {
       sendToOverlay({
         type: 'sweep-finished',
+        promptArrange: successCount > 0,
         summaryText:
           successCount > 0
             ? `All tidy! Cleaned ${successCount} item${successCount === 1 ? '' : 's'} ✨`
@@ -454,6 +456,59 @@ export function registerIpcHandlers(windows: AppWindows): {
     }
 
     return session;
+  });
+
+  ipcMain.on('sweepie:dismiss-arrange-prompt', () => {
+    sendToOverlay({ type: 'dismiss-arrange-prompt' });
+  });
+
+  ipcMain.handle('sweepie:arrange-desktop-icons', async () => {
+    sendToOverlay({ type: 'dismiss-arrange-prompt' });
+    const settings = await loadSettings();
+
+    if (settings.mode === 'sandbox') {
+      const sandboxDir = await ensureSandboxDesktop(getSandboxDir());
+      const workArea = getOverlayWorkArea();
+      const rawIcons = await buildSandboxIconLayout(sandboxDir, workArea);
+      const arrangedTargets = await computeNeatIconLayout({
+        icons: rawIcons.map((i) => ({ ...i, spacingX: 104, spacingY: 108 })),
+        workAreaHeightPx: workArea.height
+      });
+      const arrangedPoints: DesktopIconPoint[] = arrangedTargets.map((t) => ({
+        filePath: t.filePath,
+        fileName: path.basename(t.filePath),
+        x: Math.min(workArea.width - 120, Math.max(40, t.rawX)),
+        y: Math.max(48, t.rawY),
+        width: 76,
+        height: 80
+      }));
+      sendToOverlay({ type: 'set-sandbox-icons', sandboxIcons: arrangedPoints });
+      sendToOverlay({
+        type: 'arrange-completed',
+        summaryText: `Lined up ${arrangedPoints.length} icons nice & neat! ✨`
+      });
+      return { arrangedCount: arrangedPoints.length, autoArrange: false };
+    }
+
+    // Real Windows Desktop: wait briefly for Explorer to show any newly created category folders
+    await delay(250);
+    const icons = await getWindowsDesktopIcons();
+    if (icons.length === 0) {
+      return { arrangedCount: 0, autoArrange: false };
+    }
+
+    const display = screen.getPrimaryDisplay();
+    const workAreaHeightPx = Math.round(display.workArea.height * display.scaleFactor);
+    const targets = await computeNeatIconLayout({ icons, workAreaHeightPx });
+    const res = await restoreWindowsDesktopIconPositions(targets);
+
+    sendToOverlay({
+      type: 'arrange-completed',
+      summaryText: res.autoArrange
+        ? 'Windows Auto-Arrange is already keeping them lined up! ✨'
+        : `Lined up ${res.positioned} icon${res.positioned === 1 ? '' : 's'} nice & neat! ✨`
+    });
+    return { arrangedCount: res.positioned, autoArrange: res.autoArrange };
   });
 
   ipcMain.handle('sweepie:cancel-sweep', async () => {

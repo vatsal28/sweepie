@@ -17,6 +17,8 @@ public class SweepieIconRecord {
     public int y;
     public int rawX;
     public int rawY;
+    public int spacingX;
+    public int spacingY;
 }
 
 public static class SweepieDesktopCom {
@@ -94,6 +96,8 @@ public static class SweepieDesktopCom {
         void GetFocusedItem(out int piItem);
         [PreserveSig]
         int GetItemPosition(IntPtr pidl, out POINT ppt);
+        [PreserveSig]
+        int GetSpacing(ref POINT ppt);
     }
 
     [ComImport, Guid("000214E6-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -155,6 +159,9 @@ public static class SweepieDesktopCom {
             const uint SHGDN_FORPARSING = 0x8000;
             folderView.ItemCount(SVGIO_ALLVIEW, out count);
 
+            POINT spacingPt = new POINT();
+            folderView.GetSpacing(ref spacingPt);
+
             IntPtr strBuf = Marshal.AllocHGlobal(528);
             try {
                 for (int i = 0; i < count; i++) {
@@ -183,7 +190,9 @@ public static class SweepieDesktopCom {
                             x = screenPt.X,
                             y = screenPt.Y,
                             rawX = rawPt.X,
-                            rawY = rawPt.Y
+                            rawY = rawPt.Y,
+                            spacingX = spacingPt.X,
+                            spacingY = spacingPt.Y
                         });
                     } finally {
                         if (pidl != IntPtr.Zero) CoTaskMemFree(pidl);
