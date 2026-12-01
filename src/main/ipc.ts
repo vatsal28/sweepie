@@ -54,6 +54,7 @@ function getSweepPauseMs(speed: SweepSettings['animationSpeed']): number {
 export function registerIpcHandlers(windows: AppWindows): {
   switchCharacter: (characterId: string) => Promise<void>;
   toggleQuietMode: () => Promise<void>;
+  undoLastSweep: () => Promise<void>;
   resetSandbox: () => Promise<DesktopIconPoint[]>;
   sendToOverlay: (cmd: OverlayCommand) => void;
   dispose: () => void;
@@ -81,6 +82,12 @@ export function registerIpcHandlers(windows: AppWindows): {
   const notifyPanelDesktopChanged = (fileName: string) => {
     if (!windows.panel.isDestroyed()) {
       windows.panel.webContents.send('sweepie:desktop-changed', fileName);
+    }
+  };
+
+  const notifyPanelSettingsChanged = (settings: SweepSettings) => {
+    if (!windows.panel.isDestroyed()) {
+      windows.panel.webContents.send('sweepie:settings-changed', settings);
     }
   };
 
@@ -664,7 +671,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     return listUndoSessions();
   });
 
-  ipcMain.handle('sweepie:undo-session', async (_event, sessionId: string) => {
+  const performFullUndo = async (sessionId: string) => {
     suppressWatcherUntil = Date.now() + 4500;
     const result = await undoSession(sessionId, undefined, {
       restoreTrashFn: restoreFromWindowsRecycleBin,
@@ -687,6 +694,63 @@ export function registerIpcHandlers(windows: AppWindows): {
     await startDesktopWatcher();
     await refreshSandboxIcons();
     return result;
+  };
+
+  ipcMain.handle('sweepie:undo-session', async (_event, sessionId: string) => {
+    return performFullUndo(sessionId);
+  });
+
+  const handleUndoLastSweep = async () => {
+    const sessions = await listUndoSessions();
+    const target = sessions.find(
+      (s) =>
+        !s.undoneAt &&
+        s.records.some((r) => r.status === 'moved' || r.status === 'trashed')
+    );
+    if (!target) {
+      sendToOverlay({
+        type: 'undo-completed',
+        summaryText: 'Nothing left to undo! ✨'
+      });
+      return null;
+    }
+
+    const res = await performFullUndo(target.sessionId);
+    const parts: string[] = [];
+    if (res.restoredCount > 0) parts.push(`${res.restoredCount} moved`);
+    if (res.restoredTrashCount > 0) parts.push(`${res.restoredTrashCount} trashed`);
+    const summary =
+      parts.length > 0
+        ? `Undid! Restored ${parts.join(' + ')}${res.restoredIconPosCount > 0 ? ' & icon spots' : ''} ✨`
+        : 'Full Undo complete! ✨';
+
+    sendToOverlay({
+      type: 'undo-completed',
+      summaryText: summary
+    });
+    notifyPanelDesktopChanged('undo');
+    return res;
+  };
+
+  ipcMain.handle('sweepie:undo-last-sweep', handleUndoLastSweep);
+
+  const CHARACTER_CYCLE = ['mochi', 'neko', 'dexter'];
+
+  const switchCharacter = async (characterId: string) => {
+    const current = await loadSettings();
+    const updated: SweepSettings = { ...current, activeCharacterId: characterId };
+    await saveSettings(updated);
+    sendToOverlay({ type: 'set-character', characterId });
+    sendToOverlay({ type: 'set-settings', settings: updated });
+    notifyPanelSettingsChanged(updated);
+  };
+
+  ipcMain.handle('sweepie:cycle-character', async () => {
+    const current = await loadSettings();
+    const idx = CHARACTER_CYCLE.indexOf(current.activeCharacterId);
+    const nextId = CHARACTER_CYCLE[(idx + 1) % CHARACTER_CYCLE.length];
+    await switchCharacter(nextId);
+    return nextId;
   });
 
   ipcMain.handle('sweepie:list-custom-characters', async () => {
@@ -711,24 +775,20 @@ export function registerIpcHandlers(windows: AppWindows): {
     }
   });
 
-  const switchCharacter = async (characterId: string) => {
-    const current = await loadSettings();
-    const updated: SweepSettings = { ...current, activeCharacterId: characterId };
-    await saveSettings(updated);
-    sendToOverlay({ type: 'set-character', characterId });
-    sendToOverlay({ type: 'set-settings', settings: updated });
-  };
-
   const toggleQuietMode = async () => {
     const current = await loadSettings();
     const updated: SweepSettings = { ...current, quietMode: !current.quietMode };
     await saveSettings(updated);
     sendToOverlay({ type: 'set-settings', settings: updated });
+    notifyPanelSettingsChanged(updated);
   };
 
   return {
     switchCharacter,
     toggleQuietMode,
+    undoLastSweep: async () => {
+      await handleUndoLastSweep();
+    },
     resetSandbox: handleResetSandbox,
     sendToOverlay,
     dispose: stopDesktopWatcher

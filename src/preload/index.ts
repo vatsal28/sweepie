@@ -23,6 +23,8 @@ export interface SweepieBridge {
   dismissArrangePrompt: () => void;
   listHistory: () => Promise<UndoSession[]>;
   undoSession: (sessionId: string) => Promise<UndoResult>;
+  undoLastSweep: () => Promise<UndoResult | null>;
+  cycleCharacter: () => Promise<string>;
   resetSandbox: () => Promise<DesktopIconPoint[]>;
   getSandboxIcons: () => Promise<DesktopIconPoint[]>;
   listCustomCharacters: () => Promise<CharacterManifest[]>;
@@ -37,6 +39,7 @@ export interface SweepieBridge {
   onOverlayCommand: (listener: (cmd: OverlayCommand) => void) => () => void;
   onSweepProgress: (listener: (event: SweepProgressEvent) => void) => () => void;
   onDesktopChanged: (listener: (fileName: string) => void) => () => void;
+  onSettingsChanged: (listener: (settings: SweepSettings) => void) => () => void;
 }
 
 const api: SweepieBridge = {
@@ -51,6 +54,8 @@ const api: SweepieBridge = {
   dismissArrangePrompt: () => ipcRenderer.send('sweepie:dismiss-arrange-prompt'),
   listHistory: () => ipcRenderer.invoke('sweepie:list-history'),
   undoSession: (sessionId) => ipcRenderer.invoke('sweepie:undo-session', sessionId),
+  undoLastSweep: () => ipcRenderer.invoke('sweepie:undo-last-sweep'),
+  cycleCharacter: () => ipcRenderer.invoke('sweepie:cycle-character'),
   resetSandbox: () => ipcRenderer.invoke('sweepie:reset-sandbox'),
   getSandboxIcons: () => ipcRenderer.invoke('sweepie:get-sandbox-icons'),
   listCustomCharacters: () => ipcRenderer.invoke('sweepie:list-custom-characters'),
@@ -80,6 +85,12 @@ const api: SweepieBridge = {
       listener(fileName);
     ipcRenderer.on('sweepie:desktop-changed', handler);
     return () => ipcRenderer.removeListener('sweepie:desktop-changed', handler);
+  },
+  onSettingsChanged: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, settings: SweepSettings) =>
+      listener(settings);
+    ipcRenderer.on('sweepie:settings-changed', handler);
+    return () => ipcRenderer.removeListener('sweepie:settings-changed', handler);
   }
 };
 

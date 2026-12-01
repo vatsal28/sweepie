@@ -65,7 +65,10 @@ export function createOverlayWindow(): BrowserWindow {
   return overlay;
 }
 
-export function createPanelWindow(isQuittingRef: { value: boolean }): BrowserWindow {
+export function createPanelWindow(
+  isQuittingRef: { value: boolean },
+  showOnStartup = false
+): BrowserWindow {
   const { workArea } = screen.getPrimaryDisplay();
   const width = 540;
   const height = 700;
@@ -89,12 +92,14 @@ export function createPanelWindow(isQuittingRef: { value: boolean }): BrowserWin
     }
   });
 
-  panel.once('ready-to-show', () => {
-    panel.show();
-    panel.setAlwaysOnTop(true);
-    panel.focus();
-    panel.setAlwaysOnTop(false);
-  });
+  if (showOnStartup) {
+    panel.once('ready-to-show', () => {
+      panel.show();
+      panel.setAlwaysOnTop(true);
+      panel.focus();
+      panel.setAlwaysOnTop(false);
+    });
+  }
 
   // Hide to system tray when user closes the dashboard window
   panel.on('close', (event) => {

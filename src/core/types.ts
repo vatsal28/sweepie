@@ -81,6 +81,8 @@ export interface SweepSettings {
   animationSpeed: 'cozy' | 'normal' | 'zippy';
   soundEnabled: boolean;
   showSpeechBubbles: boolean;
+  startHiddenToCompanion: boolean;
+  instantQuickSweep: boolean;
   quietMode: boolean;
   idlePatrol: boolean;
   autoNap: boolean;
@@ -160,6 +162,8 @@ export interface OverlayCommand {
     | 'arrange-step'
     | 'arrange-completed'
     | 'dismiss-arrange-prompt'
+    | 'trigger-quick-sweep'
+    | 'undo-completed'
     | 'reset-idle'
     | 'summon'
     | 'spawn-dust-bunny'

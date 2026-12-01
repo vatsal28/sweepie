@@ -5,6 +5,7 @@ import type {
   DesktopIconPoint,
   OverlayCommand,
   SweepAction,
+  SweepPlan,
   SweepSettings
 } from '../../core/types';
 import {
@@ -93,11 +94,13 @@ export const OverlayStage: React.FC = () => {
   const [characterId, setCharacterId] = useState<string>('mochi');
   const [charState, setCharState] = useState<CharacterState>('idle');
   const [facing, setFacing] = useState<'left' | 'right'>('right');
-  const [speech, setSpeech] = useState<string | null>('Hi! Click me to open Sweepie ✨');
+  const [speech, setSpeech] = useState<string | null>('Hi! Click me to sweep~ ✨');
   const [hovered, setHovered] = useState(false);
   const [dockPinned, setDockPinned] = useState(false);
   const [showArrangePrompt, setShowArrangePrompt] = useState(false);
   const [arrangingIcons, setArrangingIcons] = useState(false);
+  const [quickScanPlan, setQuickScanPlan] = useState<SweepPlan | null>(null);
+  const [busyMode, setBusyMode] = useState<'none' | 'scanning' | 'sweeping' | 'undoing'>('none');
   const [carriedLabel, setCarriedLabel] = useState<string | null>(null);
   const [sandboxIcons, setSandboxIcons] = useState<DesktopIconPoint[]>([]);
   const [activeTargetPath, setActiveTargetPath] = useState<string | null>(null);
@@ -235,6 +238,78 @@ export const OverlayStage: React.FC = () => {
     dustBunnyRef.current = null;
     setDustBunny(null);
   }, []);
+
+  const handleQuickSweepClick = useCallback(async () => {
+    if (isSweepingRef.current || busyMode !== 'none') return;
+    clearIdleTimers();
+    clearDustBunny();
+    setShowArrangePrompt(false);
+    lastActiveAtRef.current = performance.now();
+    setBusyMode('scanning');
+    setCharState('inspect');
+    showBubble('Scanning desktop... ✨', 3500);
+    if (settingsRef.current?.soundEnabled) playBoop();
+
+    try {
+      const plan = await window.sweepie.scanDesktop();
+      const defaultSelected = plan.actions.filter((a) => a.selected);
+      const trashIdeas = plan.actions.filter((a) => a.kind === 'trash-suggestion');
+
+      if (defaultSelected.length === 0) {
+        setBusyMode('none');
+        setCharState('idle');
+        if (trashIdeas.length > 0) {
+          showBubble(
+            `Clean! (${trashIdeas.length} optional trash idea${trashIdeas.length === 1 ? '' : 's'} in ⚙️)`,
+            4200
+          );
+          pinDockBriefly(5000);
+        } else {
+          showBubble('Already sparkling clean! ✨', 3000);
+        }
+        return;
+      }
+
+      if (settingsRef.current?.instantQuickSweep) {
+        setBusyMode('sweeping');
+        setQuickScanPlan(null);
+        void window.sweepie.executeSweep(plan.actions);
+      } else {
+        setBusyMode('none');
+        setCharState('idle');
+        setQuickScanPlan(plan);
+        const dupes = defaultSelected.filter((a) => a.kind === 'duplicate').length;
+        const sorts = defaultSelected.filter((a) => a.kind === 'sort').length;
+        const bits: string[] = [];
+        if (sorts > 0) bits.push(`${sorts} to sort`);
+        if (dupes > 0) bits.push(`${dupes} dupe${dupes === 1 ? '' : 's'}`);
+        showBubble(`Found ${bits.join(' + ')}! ✨`, 8000);
+      }
+    } catch {
+      setBusyMode('none');
+      setCharState('idle');
+      showBubble('Could not scan right now!', 2500);
+    }
+  }, [busyMode, clearDustBunny, clearIdleTimers, pinDockBriefly, showBubble]);
+
+  const handleQuickUndoClick = useCallback(async () => {
+    if (isSweepingRef.current || busyMode !== 'none') return;
+    clearIdleTimers();
+    clearDustBunny();
+    setQuickScanPlan(null);
+    setShowArrangePrompt(false);
+    lastActiveAtRef.current = performance.now();
+    setBusyMode('undoing');
+    setCharState('inspect');
+    showBubble('Restoring last sweep... ↩️', 5000);
+    if (settingsRef.current?.soundEnabled) playBoop();
+
+    try {
+      await window.sweepie.undoLastSweep();
+    } finally {
+      setBusyMode('none');
+    }
+  }, [busyMode, clearDustBunny, clearIdleTimers, showBubble]);
 
   const triggerDustBunnyHunt = useCallback(
     (manual = false) => {
@@ -455,6 +530,8 @@ export const OverlayStage: React.FC = () => {
       if (cmd.type === 'start-sweep-step' && cmd.action) {
         const action: SweepAction = cmd.action;
         isSweepingRef.current = true;
+        setBusyMode('sweeping');
+        setQuickScanPlan(null);
         setShowArrangePrompt(false);
         clearIdleTimers();
         clearDustBunny();
@@ -510,6 +587,7 @@ export const OverlayStage: React.FC = () => {
       }
       if (cmd.type === 'sweep-finished') {
         isSweepingRef.current = false;
+        setBusyMode('none');
         targetRef.current = null;
         setActiveTargetPath(null);
         lastActiveAtRef.current = performance.now();
@@ -614,8 +692,33 @@ export const OverlayStage: React.FC = () => {
           }
         }, 2600);
       }
+      if (cmd.type === 'trigger-quick-sweep') {
+        void handleQuickSweepClick();
+      }
+      if (cmd.type === 'undo-completed') {
+        setBusyMode('none');
+        setQuickScanPlan(null);
+        setShowArrangePrompt(false);
+        lastActiveAtRef.current = performance.now();
+        setCharState('celebrate');
+        showBubble(cmd.summaryText || 'Full Undo complete! ✨', 4200);
+        if (settingsRef.current?.soundEnabled) playCelebrateChime();
+        spawnBurst(posRef.current.x + 58, posRef.current.y + 44, 16, 'sparkle', [
+          '#38bdf8',
+          '#fbbf24',
+          '#34d399',
+          '#f472b6'
+        ]);
+        idleTimerRef.current = window.setTimeout(() => {
+          if (!isSweepingRef.current) {
+            setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
+          }
+        }, 2400);
+      }
       if (cmd.type === 'reset-idle') {
         isSweepingRef.current = false;
+        setBusyMode('none');
+        setQuickScanPlan(null);
         targetRef.current = null;
         setActiveTargetPath(null);
         lastActiveAtRef.current = performance.now();
@@ -625,7 +728,7 @@ export const OverlayStage: React.FC = () => {
     });
 
     return () => unsub();
-  }, [clearDustBunny, clearIdleTimers, pinDockBriefly, showBubble, spawnBurst, triggerDustBunnyHunt]);
+  }, [clearDustBunny, clearIdleTimers, handleQuickSweepClick, pinDockBriefly, showBubble, spawnBurst, triggerDustBunnyHunt]);
 
   // Idle Director Heartbeat: Taskbar Stroll Patrol, Dust-Bunny Hunt, & Cozy Auto-Nap
   useEffect(() => {
@@ -923,9 +1026,7 @@ export const OverlayStage: React.FC = () => {
         showBubble(pickSpeechLine(activeManifest, 'idle'), 2600);
       }
 
-      pinDockBriefly(4500);
-      // Opens panel right away if currently closed; stays unobtrusive for petting if already open
-      window.sweepie.openPanelIfHidden();
+      pinDockBriefly(6500);
     }
   };
 
@@ -1015,7 +1116,55 @@ export const OverlayStage: React.FC = () => {
           />
         </div>
 
-        {showArrangePrompt ? (
+        {busyMode === 'sweeping' ? (
+          <div className="companion-hover-dock">
+            <button
+              type="button"
+              className="mini-dock-btn danger"
+              onClick={() => void window.sweepie.cancelSweep()}
+            >
+              ⏹ Stop
+            </button>
+          </div>
+        ) : quickScanPlan ? (
+          <div className="arrange-prompt-card">
+            <div className="arrange-prompt-text">
+              Sweep {quickScanPlan.actions.filter((a) => a.selected).length} item(s)? ✨
+            </div>
+            <div className="arrange-prompt-actions">
+              <button
+                type="button"
+                className="arrange-yes-btn"
+                onClick={() => {
+                  const planToRun = quickScanPlan;
+                  setQuickScanPlan(null);
+                  setBusyMode('sweeping');
+                  void window.sweepie.executeSweep(planToRun.actions);
+                }}
+              >
+                ✨ Go!
+              </button>
+              <button
+                type="button"
+                className="arrange-no-btn"
+                onClick={() => {
+                  setQuickScanPlan(null);
+                  window.sweepie.openPanel();
+                }}
+              >
+                Review
+              </button>
+              <button
+                type="button"
+                className="arrange-no-btn"
+                onClick={() => setQuickScanPlan(null)}
+                title="Cancel"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        ) : showArrangePrompt ? (
           <div className="arrange-prompt-card">
             <div className="arrange-prompt-text">Line up icons neatly? ✨</div>
             <div className="arrange-prompt-actions">
@@ -1047,13 +1196,41 @@ export const OverlayStage: React.FC = () => {
           </div>
         ) : (
           (hovered || dockPinned) && (
-            <div className="companion-hover-dock">
+            <div className="companion-pill-bar">
               <button
                 type="button"
-                className="mini-dock-btn"
-                onClick={() => window.sweepie.openPanel()}
+                className="pill-action primary"
+                disabled={busyMode !== 'none'}
+                onClick={() => void handleQuickSweepClick()}
+                title="Quick scan & sweep your desktop"
               >
-                ✨ Open Sweepie
+                🧹 {busyMode === 'scanning' ? '...' : 'Sweep'}
+              </button>
+              <button
+                type="button"
+                className="pill-action"
+                disabled={busyMode !== 'none'}
+                onClick={() => void handleQuickUndoClick()}
+                title="1-Click Full Undo last sweep"
+              >
+                ↩️ {busyMode === 'undoing' ? '...' : 'Undo'}
+              </button>
+              <button
+                type="button"
+                className="pill-action"
+                disabled={busyMode !== 'none'}
+                onClick={() => void window.sweepie.cycleCharacter()}
+                title="Switch companion (Mochi / Neko / Dexter)"
+              >
+                🐾
+              </button>
+              <button
+                type="button"
+                className="pill-action"
+                onClick={() => window.sweepie.openPanel()}
+                title="Open full Sweepie Dashboard & Settings"
+              >
+                ⚙️
               </button>
             </div>
           )

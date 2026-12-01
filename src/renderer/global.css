@@ -219,6 +219,59 @@ body.panel-mode #root {
   background: #fdf2f8;
 }
 
+.mini-dock-btn.danger {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.companion-pill-bar {
+  margin-top: -4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1.5px solid #f9a8d4;
+  box-shadow: 0 8px 22px rgba(107, 33, 168, 0.18);
+  animation: bubblePop 0.16s ease;
+}
+
+.pill-action {
+  border: none;
+  background: transparent;
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #4a2c5a;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+
+.pill-action:hover:not(:disabled) {
+  background: #fdf2f8;
+  transform: translateY(-1px);
+}
+
+.pill-action.primary {
+  background: linear-gradient(135deg, #ec4899 0%, #fb923c 100%);
+  color: #ffffff;
+  padding: 5px 10px;
+}
+
+.pill-action.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  background: linear-gradient(135deg, #ec4899 0%, #fb923c 100%);
+}
+
+.pill-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .arrange-prompt-card {
   margin-top: -2px;
   padding: 8px 11px;

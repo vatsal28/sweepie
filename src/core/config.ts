@@ -54,6 +54,8 @@ export const DEFAULT_SETTINGS: SweepSettings = {
   animationSpeed: 'normal',
   soundEnabled: true,
   showSpeechBubbles: true,
+  startHiddenToCompanion: true,
+  instantQuickSweep: false,
   quietMode: false,
   idlePatrol: true,
   autoNap: true,

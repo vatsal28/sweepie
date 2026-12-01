@@ -1,4 +1,5 @@
 import { app, Tray } from 'electron';
+import { loadSettings } from '../core/config';
 import { registerIpcHandlers } from './ipc';
 import { createAppTray } from './tray';
 import { createOverlayWindow, createPanelWindow, type AppWindows } from './windows';
@@ -20,15 +21,25 @@ if (!gotLock) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    const initialSettings = await loadSettings();
     const overlay = createOverlayWindow();
-    const panel = createPanelWindow(isQuittingRef);
+    const panel = createPanelWindow(
+      isQuittingRef,
+      !initialSettings.startHiddenToCompanion
+    );
     windows = { overlay, panel };
 
     const controller = registerIpcHandlers(windows);
     disposeIpc = controller.dispose;
 
     tray = createAppTray({
+      onQuickSweep: () => {
+        controller.sendToOverlay({ type: 'trigger-quick-sweep' });
+      },
+      onUndoLastSweep: () => {
+        void controller.undoLastSweep();
+      },
       onOpenPanel: () => {
         if (!panel.isDestroyed()) {
           if (panel.isMinimized()) panel.restore();

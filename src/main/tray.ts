@@ -61,6 +61,8 @@ function buildKawaiiTrayIcon(): Electron.NativeImage {
 }
 
 export interface TrayCallbacks {
+  onQuickSweep: () => void;
+  onUndoLastSweep: () => void;
   onOpenPanel: () => void;
   onSummon: () => void;
   onSpawnDustBunny: () => void;
@@ -75,7 +77,10 @@ export function createAppTray(callbacks: TrayCallbacks): Tray {
   tray.setToolTip('Sweepie — Cute Desktop Organizer');
 
   const menu = Menu.buildFromTemplate([
-    { label: 'Open Sweepie Dashboard', click: callbacks.onOpenPanel },
+    { label: '🧹 Quick Sweep Desktop', click: callbacks.onQuickSweep },
+    { label: '↩️ Full Undo Last Sweep', click: callbacks.onUndoLastSweep },
+    { type: 'separator' },
+    { label: '⚙️ Open Sweepie Dashboard', click: callbacks.onOpenPanel },
     { label: 'Summon Companion ✨', click: callbacks.onSummon },
     { label: 'Spawn Dust Bunny 🐰', click: callbacks.onSpawnDustBunny },
     { label: 'Toggle Quiet / Nap Mode 🌙', click: callbacks.onToggleQuietMode },

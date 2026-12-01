@@ -124,12 +124,21 @@ export const PanelApp: React.FC = () => {
       }
     });
     const unsubDesktop = window.sweepie.onDesktopChanged((fileName) => {
+      if (fileName === 'undo') {
+        void refreshHistory();
+        void runScan();
+        return;
+      }
       notify(`Spotted new file "${fileName}"! ✨`);
       void runScan();
+    });
+    const unsubSettings = window.sweepie.onSettingsChanged((nextSettings) => {
+      setSettings(nextSettings);
     });
     return () => {
       unsub();
       unsubDesktop();
+      unsubSettings();
     };
   }, [notify, refreshHistory, runScan]);
 
@@ -702,6 +711,30 @@ export const PanelApp: React.FC = () => {
 
         {tab === 'settings' && (
           <div className="settings-view">
+            <div className="settings-group">
+              <h4>Companion-First Startup &amp; Quick Sweep</h4>
+              <label className="toggle-row">
+                <span>Launch directly to companion only (hide Dashboard until needed)</span>
+                <input
+                  type="checkbox"
+                  checked={settings.startHiddenToCompanion}
+                  onChange={(e) =>
+                    void updateSettings({ startHiddenToCompanion: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Instant Quick Sweep (skip inline Go / Review bubble on click)</span>
+                <input
+                  type="checkbox"
+                  checked={settings.instantQuickSweep}
+                  onChange={(e) =>
+                    void updateSettings({ instantQuickSweep: e.target.checked })
+                  }
+                />
+              </label>
+            </div>
+
             <div className="settings-group">
               <h4>Safety &amp; Protection</h4>
               <label className="toggle-row">
