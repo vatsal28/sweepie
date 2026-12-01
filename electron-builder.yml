@@ -6,7 +6,6 @@ directories:
 files:
   - dist/**/*
   - dist-electron/**/*
-  - src/platform/*.ps1
   - package.json
 extraResources:
   - from: src/platform

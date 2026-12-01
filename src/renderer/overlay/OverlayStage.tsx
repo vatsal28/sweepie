@@ -94,7 +94,7 @@ export const OverlayStage: React.FC = () => {
   const [characterId, setCharacterId] = useState<string>('mochi');
   const [charState, setCharState] = useState<CharacterState>('idle');
   const [facing, setFacing] = useState<'left' | 'right'>('right');
-  const [speech, setSpeech] = useState<string | null>('Hi! Hover me to sweep~ ✨');
+  const [speech, setSpeech] = useState<string | null>('Hi! Hover me anytime~ ✨');
   const [hovered, setHovered] = useState(false);
   const [showPillBar, setShowPillBar] = useState(false);
   const [showArrangePrompt, setShowArrangePrompt] = useState(false);
@@ -573,10 +573,11 @@ export const OverlayStage: React.FC = () => {
           140 + (((cmd.stepIndex ?? 0) * 173) % Math.max(240, window.innerWidth - 360));
         const fallbackY =
           120 + (((cmd.stepIndex ?? 0) * 131) % Math.max(200, window.innerHeight - 300));
-        const rawX = action.iconPos ? action.iconPos.x - 18 : fallbackX;
-        const rawY = action.iconPos ? action.iconPos.y - 16 : fallbackY;
-        const clampedX = Math.max(16, Math.min(window.innerWidth - 140, rawX));
-        const clampedY = Math.max(24, Math.min(window.innerHeight - 140, rawY));
+        // Position companion right over/beside the actual desktop icon center
+        const rawX = action.iconPos ? action.iconPos.x - 10 : fallbackX;
+        const rawY = action.iconPos ? action.iconPos.y - 18 : fallbackY;
+        const clampedX = Math.max(4, Math.min(window.innerWidth - 130, rawX));
+        const clampedY = Math.max(4, Math.min(window.innerHeight - 130, rawY));
 
         setActiveTargetPath(action.sourcePath);
         setCharState('walk');

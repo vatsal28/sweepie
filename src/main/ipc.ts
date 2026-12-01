@@ -363,10 +363,27 @@ export function registerIpcHandlers(windows: AppWindows): {
 
     const sweepPauseMs = getSweepPauseMs(settings.animationSpeed);
 
-    // Snapshot real Windows Desktop icon positions before touching files so Full Undo can restore layout!
+    // Snapshot real Windows Desktop icon positions before touching files so Full Undo can restore layout,
+    // and refresh every action's live iconPos in exact Electron Overlay DIP coordinates!
     let savedIconPositions: SavedIconPosition[] | undefined;
+    let actionsWithLivePos = selected;
     if (settings.mode === 'real') {
-      const currentIcons = await getWindowsDesktopIcons();
+      const toOverlayDip = (pt: { x: number; y: number }) => {
+        try {
+          const dip = screen.screenToDipPoint(pt);
+          const origin = screen.getPrimaryDisplay().workArea;
+          return { x: Math.round(dip.x - origin.x), y: Math.round(dip.y - origin.y) };
+        } catch {
+          const disp = screen.getPrimaryDisplay();
+          const sf = disp.scaleFactor || 1;
+          return {
+            x: Math.round(pt.x / sf - disp.workArea.x),
+            y: Math.round(pt.y / sf - disp.workArea.y)
+          };
+        }
+      };
+
+      const currentIcons = await getWindowsDesktopIcons(toOverlayDip);
       if (currentIcons.length > 0) {
         savedIconPositions = currentIcons
           .filter((i) => typeof i.rawX === 'number' && typeof i.rawY === 'number')
@@ -375,13 +392,27 @@ export function registerIpcHandlers(windows: AppWindows): {
             rawX: i.rawX!,
             rawY: i.rawY!
           }));
+
+        const byFullPath = new Map(
+          currentIcons.map((i) => [path.resolve(i.filePath).toLowerCase(), i])
+        );
+        const byName = new Map(
+          currentIcons.map((i) => [i.fileName.toLowerCase(), i])
+        );
+
+        actionsWithLivePos = selected.map((act) => {
+          const match =
+            byFullPath.get(path.resolve(act.sourcePath).toLowerCase()) ??
+            byName.get(act.fileName.toLowerCase());
+          return match ? { ...act, iconPos: { x: match.x, y: match.y } } : act;
+        });
       }
     }
 
     const session = await executeSweepActions({
       rootDir,
       isSandbox: settings.mode === 'sandbox',
-      actions: selected,
+      actions: actionsWithLivePos,
       savedIconPositions,
       signal,
       trashFn: async (filePath) => {
@@ -672,20 +703,26 @@ export function registerIpcHandlers(windows: AppWindows): {
   });
 
   const performFullUndo = async (sessionId: string) => {
-    suppressWatcherUntil = Date.now() + 4500;
+    suppressWatcherUntil = Date.now() + 7000;
     const result = await undoSession(sessionId, undefined, {
       restoreTrashFn: restoreFromWindowsRecycleBin,
       restoreIconPositionsFn: async (positions) => {
-        // Wait briefly for Windows Explorer to register restored files back on the Desktop
-        await delay(950);
-        let posRes = await restoreWindowsDesktopIconPositions(positions);
-        if (posRes.missing > 0 && !posRes.autoArrange) {
-          await delay(1100);
-          const retryRes = await restoreWindowsDesktopIconPositions(positions);
+        // Wait for Windows Explorer to index all restored files back onto the Desktop,
+        // retrying up to 4 times until missing === 0, then running one final settle pass
+        // so any overlapping/swapped icons snap back to their exact original coordinates.
+        let posRes = { positioned: 0, missing: positions.length, autoArrange: false };
+        for (let attempt = 0; attempt < 4; attempt++) {
+          await delay(attempt === 0 ? 900 : 950);
+          posRes = await restoreWindowsDesktopIconPositions(positions);
+          if (posRes.autoArrange || posRes.missing === 0) break;
+        }
+        if (!posRes.autoArrange && posRes.positioned > 0) {
+          await delay(300);
+          const settle = await restoreWindowsDesktopIconPositions(positions);
           posRes = {
-            positioned: Math.max(posRes.positioned, retryRes.positioned),
-            missing: retryRes.missing,
-            autoArrange: retryRes.autoArrange
+            positioned: Math.max(posRes.positioned, settle.positioned),
+            missing: settle.missing,
+            autoArrange: settle.autoArrange
           };
         }
         return posRes;

@@ -1,4 +1,4 @@
-import { app, Tray } from 'electron';
+import { app, Menu, Tray } from 'electron';
 import { loadSettings } from '../core/config';
 import { registerIpcHandlers } from './ipc';
 import { createAppTray } from './tray';
@@ -22,6 +22,8 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
+    // Strip Electron's default File/Edit/View menu bar globally so frameless windows never show a white bar
+    Menu.setApplicationMenu(null);
     const initialSettings = await loadSettings();
     const overlay = createOverlayWindow();
     const panel = createPanelWindow(

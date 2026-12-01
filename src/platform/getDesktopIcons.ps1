@@ -34,6 +34,12 @@ public static class SweepieDesktopCom {
     [DllImport("user32.dll")]
     static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
 
+    [DllImport("user32.dll")]
+    static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+
+    [DllImport("user32.dll")]
+    static extern bool SetProcessDPIAware();
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
 
@@ -118,6 +124,15 @@ public static class SweepieDesktopCom {
     public static List<SweepieIconRecord> GetIcons() {
         var results = new List<SweepieIconRecord>();
         try {
+            // Ensure Per-Monitor DPI Awareness v2 so ClientToScreen & GetItemPosition match true physical pixels
+            try {
+                if (!SetProcessDpiAwarenessContext((IntPtr)(-4))) {
+                    SetProcessDPIAware();
+                }
+            } catch {
+                try { SetProcessDPIAware(); } catch { }
+            }
+
             Type shellWindowsType = Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"));
             var shellWindows = (IShellWindows)Activator.CreateInstance(shellWindowsType);
 

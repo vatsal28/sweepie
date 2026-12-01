@@ -213,27 +213,27 @@ export const NekoRig: React.FC<CharacterRigProps> = ({
             )}
           </g>
 
-          {/* Fluffy Pastel Feather Duster held in paw */}
-          <g
-            className={`neko-duster ${isSweeping ? 'duster-swish' : isCelebrating ? 'duster-wave' : 'duster-rest'}`}
-            style={{ transformOrigin: '92px 96px' }}
-          >
-            {/* Wooden handle */}
-            <line x1="89" y1="100" x2="117" y2="70" stroke="#b45309" strokeWidth="4.2" strokeLinecap="round" />
-            {/* Paw gripping handle */}
-            <circle cx="92" cy="96" r="6.5" fill="#fff7ed" stroke="#9a3412" strokeWidth="2.1" />
-            {/* Fluffy pastel feathers */}
-            <ellipse cx="122" cy="63" rx="14" ry="10" transform="rotate(-32 122 63)" fill="#f9a8d4" stroke="#be185d" strokeWidth="1.6" />
-            <ellipse cx="128" cy="58" rx="11" ry="8" transform="rotate(14 128 58)" fill="#c4b5fd" stroke="#6d28d9" strokeWidth="1.5" />
-            <ellipse cx="116" cy="54" rx="10" ry="7" transform="rotate(-55 116 54)" fill="#6ee7b7" stroke="#047857" strokeWidth="1.5" />
-            <ellipse cx="123" cy="60" rx="7" ry="5" fill="#fde68a" opacity="0.9" />
-            {isSweeping && (
+          {/* Fluffy Pastel Feather Duster — only brought out during sweeping! */}
+          {isSweeping && (
+            <g
+              className="neko-duster duster-swish"
+              style={{ transformOrigin: '92px 96px' }}
+            >
+              {/* Wooden handle */}
+              <line x1="89" y1="100" x2="117" y2="70" stroke="#b45309" strokeWidth="4.2" strokeLinecap="round" />
+              {/* Paw gripping handle */}
+              <circle cx="92" cy="96" r="6.5" fill="#fff7ed" stroke="#9a3412" strokeWidth="2.1" />
+              {/* Fluffy pastel feathers */}
+              <ellipse cx="122" cy="63" rx="14" ry="10" transform="rotate(-32 122 63)" fill="#f9a8d4" stroke="#be185d" strokeWidth="1.6" />
+              <ellipse cx="128" cy="58" rx="11" ry="8" transform="rotate(14 128 58)" fill="#c4b5fd" stroke="#6d28d9" strokeWidth="1.5" />
+              <ellipse cx="116" cy="54" rx="10" ry="7" transform="rotate(-55 116 54)" fill="#6ee7b7" stroke="#047857" strokeWidth="1.5" />
+              <ellipse cx="123" cy="60" rx="7" ry="5" fill="#fde68a" opacity="0.9" />
               <g fill="#fbbf24" className="duster-sparkles">
                 <text x="128" y="44" fontSize="14">✦</text>
                 <text x="108" y="42" fontSize="11">✦</text>
               </g>
-            )}
-          </g>
+            </g>
+          )}
         </g>
 
         {/* Sleeping zZz */}

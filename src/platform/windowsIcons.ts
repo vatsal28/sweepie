@@ -33,13 +33,17 @@ export interface IconPositionRestoreOutput {
 
 function resolvePlatformScript(scriptName: string): string | null {
   const candidates = [
-    path.join(__dirname, scriptName),
-    path.resolve(__dirname, `../../src/platform/${scriptName}`),
+    // Packaged app: always prefer real unpacked extraResources outside app.asar!
     ...(process.resourcesPath
       ? [path.join(process.resourcesPath, 'platform', scriptName)]
-      : [])
+      : []),
+    // Dev / compiled TS: real file on disk
+    path.join(__dirname, scriptName),
+    path.resolve(__dirname, `../../src/platform/${scriptName}`)
   ];
   for (const candidate of candidates) {
+    // PowerShell cannot execute scripts located inside an Electron .asar archive
+    if (candidate.toLowerCase().includes('.asar')) continue;
     if (fs.existsSync(candidate)) return candidate;
   }
   return null;

@@ -31,6 +31,9 @@ export function createOverlayWindow(): BrowserWindow {
     height: workArea.height,
     transparent: true,
     frame: false,
+    thickFrame: false,
+    roundedCorners: false,
+    autoHideMenuBar: true,
     resizable: false,
     movable: false,
     minimizable: false,
@@ -48,18 +51,26 @@ export function createOverlayWindow(): BrowserWindow {
     }
   });
 
+  const applyClipShape = () => {
+    if (overlay.isDestroyed()) return;
+    const area = screen.getPrimaryDisplay().workArea;
+    overlay.setBounds(area);
+    // Native Win32 region clipping prevents Windows 11 DWM from painting an inactive white top bar
+    overlay.setShape([{ x: 0, y: 0, width: area.width, height: area.height }]);
+  };
+
+  overlay.removeMenu();
+  overlay.setMenuBarVisibility(false);
   overlay.setAlwaysOnTop(true, 'floating');
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
   overlay.setIgnoreMouseEvents(true, { forward: true });
 
-  const syncBounds = () => {
-    if (overlay.isDestroyed()) return;
-    const area = screen.getPrimaryDisplay().workArea;
-    overlay.setBounds(area);
-  };
-  screen.on('display-metrics-changed', syncBounds);
-  screen.on('display-added', syncBounds);
-  screen.on('display-removed', syncBounds);
+  overlay.once('ready-to-show', applyClipShape);
+  overlay.on('show', applyClipShape);
+  overlay.on('blur', applyClipShape);
+  screen.on('display-metrics-changed', applyClipShape);
+  screen.on('display-added', applyClipShape);
+  screen.on('display-removed', applyClipShape);
 
   loadRoute(overlay, '/overlay');
   return overlay;

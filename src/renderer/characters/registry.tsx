@@ -49,7 +49,7 @@ import clippySleep from '../assets/characters/clippy/sleep.png';
 export const MOCHI_MANIFEST: CharacterManifest = {
   id: 'mochi',
   name: 'Mochi',
-  tagline: 'Crisp 32-bit pixel kawaii Roomba with sparkle sweeper brushes',
+  tagline: 'Kawaii pastel pixel companion always ready to roll and lend a hand',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -57,11 +57,11 @@ export const MOCHI_MANIFEST: CharacterManifest = {
   height: 112,
   accentColor: '#f472b6',
   speechLines: {
-    idle: ['Ready to tidy~ ✨', 'Beep boop! Need a sweep?', 'Your desktop looks cozy!'],
+    idle: ['Beep boop! Hanging out~ ✨', 'What are we working on today?', 'Cozy vibes on your screen!'],
     walk: ['Rolling right over! 💨', 'Zoom zoom~', 'On my way!'],
-    inspect: ['Scanning clutter...', 'Ooh, what do we have here?'],
+    inspect: ['Ooh, what is this?', 'Taking a closer look...'],
     sweep: ['Whirrr~ ✨', 'Bye-bye mess!', 'Tucking this away!'],
-    celebrate: ['All spotless! ✨🎉', 'Mission tidy complete!'],
+    celebrate: ['Mission complete! ✨🎉', 'Yay!! High five! ✨'],
     sleep: ['Charging... zZz', 'Power nap mode~']
   },
   sheets: {
@@ -77,7 +77,7 @@ export const MOCHI_MANIFEST: CharacterManifest = {
 export const NEKO_MANIFEST: CharacterManifest = {
   id: 'neko',
   name: 'Neko',
-  tagline: 'Crisp 32-bit pixel tabby cat armed with a fluffy pastel feather duster',
+  tagline: 'Cozy 32-bit pixel tabby buddy who loves naps, pets, and helping out',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -85,11 +85,11 @@ export const NEKO_MANIFEST: CharacterManifest = {
   height: 116,
   accentColor: '#fb923c',
   speechLines: {
-    idle: ['Nyaa~ ready to dust! 🐾', 'Purr... let us tidy up!', 'Click me for a sweep~'],
+    idle: ['Nyaa~ just vibing! 🐾', 'Purr... need a paw?', 'Pat me anytime~ ✨'],
     walk: ['Pitter-patter! 🐾', 'Trotting over!', 'Here comes Neko!'],
-    inspect: ['Sniff sniff... clutter?', 'Ooh, shiny file!'],
+    inspect: ['Sniff sniff... what is that?', 'Ooh, shiny!'],
     sweep: ['Swish swish~ ✨', 'Dusting it clean!', 'Neat as a whisker!'],
-    celebrate: ['Purr-fectly clean! 🐾✨', 'Nyaa! All done! 🎉'],
+    celebrate: ['Purr-fect!! 🐾✨', 'Nyaa! All done! 🎉'],
     sleep: ['Purrr... zZz', 'Catnap time~']
   },
   sheets: {
@@ -105,7 +105,7 @@ export const NEKO_MANIFEST: CharacterManifest = {
 export const DEXTER_MANIFEST: CharacterManifest = {
   id: 'dexter',
   name: 'Dexter',
-  tagline: 'Methodical Miami forensic neat-freak who leaves zero trace of desktop clutter',
+  tagline: 'Calm, methodical Miami forensic companion who appreciates precision',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -114,19 +114,19 @@ export const DEXTER_MANIFEST: CharacterManifest = {
   accentColor: '#556b2f',
   speechLines: {
     idle: [
-      "Tonight's the night... to tidy.",
+      "Tonight's the night...",
       'Everything in its place.',
-      'My Dark Passenger hates clutter.'
+      'Observing quietly.'
     ],
     walk: [
       'Following the code...',
-      'Approaching the clutter.',
-      'Inspecting the scene...'
+      'On the move.',
+      'Checking the perimeter...'
     ],
     inspect: [
-      'Analyzing file metadata...',
-      'Evidence of a messy desktop.',
-      'Curious... another stray file.'
+      'Analyzing the evidence...',
+      'Curious detail...',
+      'Taking a closer look.'
     ],
     sweep: [
       'Clean sweep. Zero trace. ✨',
@@ -135,7 +135,7 @@ export const DEXTER_MANIFEST: CharacterManifest = {
     ],
     celebrate: [
       'Not a single trace left. ✨',
-      'Case closed. Spotless desktop.',
+      'Case closed.',
       'The code is satisfied. ✨'
     ],
     sleep: ['Off duty... zZz', 'Waiting for tonight... zZz']
@@ -153,7 +153,7 @@ export const DEXTER_MANIFEST: CharacterManifest = {
 export const ELLIOT_MANIFEST: CharacterManifest = {
   id: 'elliot',
   name: 'Elliot',
-  tagline: 'Hoodie-up hacker patching your messy desktop via glowing terminal commands',
+  tagline: 'Hoodie-up hacker companion watching over your machine from the shadows',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -163,18 +163,18 @@ export const ELLIOT_MANIFEST: CharacterManifest = {
   speechLines: {
     idle: [
       'Hello, friend.',
-      'Society left this desktop messy.',
-      'Control is an illusion... except folders.'
+      'Watching the system logs.',
+      'Control is an illusion...'
     ],
     walk: [
-      'Scanning the filesystem...',
-      'Tracing stray files...',
-      'Entering ~/Desktop...'
+      'Walking through ~/Desktop...',
+      'Checking the nodes...',
+      'Moving quietly.'
     ],
     inspect: [
-      'Duplicate hash detected.',
-      'Analyzing file metadata...',
-      'Another forgotten download.'
+      'Inspecting the hash...',
+      'Analyzing metadata...',
+      'Interesting...'
     ],
     sweep: [
       'Executing tidy.sh... ✨',
@@ -182,9 +182,9 @@ export const ELLIOT_MANIFEST: CharacterManifest = {
       'Patching the desktop...'
     ],
     celebrate: [
-      'Desktop patched. ✨',
+      'System patched. ✨',
       'Clean state restored.',
-      'Hello, spotless desktop.'
+      'Nicely done, friend.'
     ],
     sleep: ['Kernel standby... zZz', 'Offline... zZz']
   },
@@ -201,7 +201,7 @@ export const ELLIOT_MANIFEST: CharacterManifest = {
 export const BYTE_MANIFEST: CharacterManifest = {
   id: 'byte',
   name: 'Byte',
-  tagline: 'Cute Astro-Bot & WALL-E style hover droid with glowing cyan LED visor',
+  tagline: 'Playful Astro-Bot & WALL-E style hover droid with expressive cyan LED eyes',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -210,18 +210,18 @@ export const BYTE_MANIFEST: CharacterManifest = {
   accentColor: '#38bdf8',
   speechLines: {
     idle: [
-      'Directive: Tidy Desktop! 🤖✨',
-      'Beep-boop! Ready to sort~',
-      'Sensors detect cozy vibes!'
+      'Beep-boop! Standing by~ 🤖✨',
+      'Ready for your next quest!',
+      'Sensors detect good vibes!'
     ],
     walk: [
       'Thrusters engaged! 🤖💨',
       'Hovering right over~',
-      'Scanning sector!'
+      'Exploring sector!'
     ],
     inspect: [
-      'Analyzing object... *beep*',
-      'Clutter anomaly spotted!'
+      'Scanning object... *beep*',
+      'Curious discovery!'
     ],
     sweep: [
       'Compacting clutter! ✨',
@@ -229,7 +229,7 @@ export const BYTE_MANIFEST: CharacterManifest = {
       'Filing neatly~ *boop*'
     ],
     celebrate: [
-      '100% Optimal Tidiness! 🤖✨',
+      '100% Optimal!! 🤖✨',
       'Ta-da!! Directive complete! 🎉'
     ],
     sleep: ['Low battery... zZz', 'Standby mode~ zZz']
@@ -247,7 +247,7 @@ export const BYTE_MANIFEST: CharacterManifest = {
 export const CLIPPY_MANIFEST: CharacterManifest = {
   id: 'clippy',
   name: 'Clippy',
-  tagline: 'Redeemed retro paperclip assistant armed with a sunny feather duster',
+  tagline: 'Redeemed retro paperclip assistant—actually helpful this time!',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -256,18 +256,18 @@ export const CLIPPY_MANIFEST: CharacterManifest = {
   accentColor: '#eab308',
   speechLines: {
     idle: [
-      "It looks like you're organizing! ✨",
-      'Would you like help tidying up?',
+      "It looks like you're getting things done! ✨",
+      'Need a hand with anything?',
       "I'm actually helpful now, promise!"
     ],
     walk: [
       'Hopping right over! 📎',
-      'On my way to help!',
+      'On my way!',
       'Boing boing~'
     ],
     inspect: [
-      'It looks like a duplicate file!',
-      'Hmm, should I file this away?'
+      'Ooh, what do we have here?',
+      'Taking a quick peek!'
     ],
     sweep: [
       'Dusting it spotless! ✨',
@@ -276,7 +276,7 @@ export const CLIPPY_MANIFEST: CharacterManifest = {
     ],
     celebrate: [
       'Redemption complete! 📎✨',
-      'Your desktop looks amazing! 🎉'
+      'Nailed it! 🎉'
     ],
     sleep: ['Screensaver mode... zZz', 'Paperclip nap... zZz']
   },

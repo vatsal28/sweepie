@@ -41,6 +41,12 @@ public static class SweepieDesktopPositioner {
     [DllImport("ole32.dll")]
     static extern void CoTaskMemFree(IntPtr pv);
 
+    [DllImport("user32.dll")]
+    static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+
+    [DllImport("user32.dll")]
+    static extern bool SetProcessDPIAware();
+
     [ComImport, Guid("85CB6900-4D95-11CF-960C-0080C7F4EE85"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
     interface IShellWindows {
         int Count { get; }
@@ -139,6 +145,14 @@ public static class SweepieDesktopPositioner {
         var pidlsToFree = new List<IntPtr>();
         IntPtr strBuf = IntPtr.Zero;
         try {
+            try {
+                if (!SetProcessDpiAwarenessContext((IntPtr)(-4))) {
+                    SetProcessDPIAware();
+                }
+            } catch {
+                try { SetProcessDPIAware(); } catch { }
+            }
+
             Type shellWindowsType = Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"));
             var shellWindows = (IShellWindows)Activator.CreateInstance(shellWindowsType);
 
