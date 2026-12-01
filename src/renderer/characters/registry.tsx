@@ -25,6 +25,27 @@ import dexterSweep from '../assets/characters/dexter/sweep.png';
 import dexterCelebrate from '../assets/characters/dexter/celebrate.png';
 import dexterSleep from '../assets/characters/dexter/sleep.png';
 
+import elliotIdle from '../assets/characters/elliot/idle.png';
+import elliotWalk from '../assets/characters/elliot/walk.png';
+import elliotInspect from '../assets/characters/elliot/inspect.png';
+import elliotSweep from '../assets/characters/elliot/sweep.png';
+import elliotCelebrate from '../assets/characters/elliot/celebrate.png';
+import elliotSleep from '../assets/characters/elliot/sleep.png';
+
+import byteIdle from '../assets/characters/byte/idle.png';
+import byteWalk from '../assets/characters/byte/walk.png';
+import byteInspect from '../assets/characters/byte/inspect.png';
+import byteSweep from '../assets/characters/byte/sweep.png';
+import byteCelebrate from '../assets/characters/byte/celebrate.png';
+import byteSleep from '../assets/characters/byte/sleep.png';
+
+import clippyIdle from '../assets/characters/clippy/idle.png';
+import clippyWalk from '../assets/characters/clippy/walk.png';
+import clippyInspect from '../assets/characters/clippy/inspect.png';
+import clippySweep from '../assets/characters/clippy/sweep.png';
+import clippyCelebrate from '../assets/characters/clippy/celebrate.png';
+import clippySleep from '../assets/characters/clippy/sleep.png';
+
 export const MOCHI_MANIFEST: CharacterManifest = {
   id: 'mochi',
   name: 'Mochi',
@@ -129,6 +150,146 @@ export const DEXTER_MANIFEST: CharacterManifest = {
   }
 };
 
+export const ELLIOT_MANIFEST: CharacterManifest = {
+  id: 'elliot',
+  name: 'Elliot',
+  tagline: 'Hoodie-up hacker patching your messy desktop via glowing terminal commands',
+  author: 'Sweepie Pixel Pack',
+  kind: 'spritesheet',
+  pixelated: true,
+  width: 118,
+  height: 118,
+  accentColor: '#22c55e',
+  speechLines: {
+    idle: [
+      'Hello, friend.',
+      'Society left this desktop messy.',
+      'Control is an illusion... except folders.'
+    ],
+    walk: [
+      'Scanning the filesystem...',
+      'Tracing stray files...',
+      'Entering ~/Desktop...'
+    ],
+    inspect: [
+      'Duplicate hash detected.',
+      'Analyzing file metadata...',
+      'Another forgotten download.'
+    ],
+    sweep: [
+      'Executing tidy.sh... ✨',
+      'Routing clutter to /dev/recycle_bin.',
+      'Patching the desktop...'
+    ],
+    celebrate: [
+      'Desktop patched. ✨',
+      'Clean state restored.',
+      'Hello, spotless desktop.'
+    ],
+    sleep: ['Kernel standby... zZz', 'Offline... zZz']
+  },
+  sheets: {
+    idle: { file: 'idle.png', frames: 4, fps: 3.0, url: elliotIdle },
+    walk: { file: 'walk.png', frames: 4, fps: 8.0, url: elliotWalk },
+    inspect: { file: 'inspect.png', frames: 2, fps: 3.5, url: elliotInspect },
+    sweep: { file: 'sweep.png', frames: 4, fps: 8.5, url: elliotSweep },
+    celebrate: { file: 'celebrate.png', frames: 2, fps: 4.5, url: elliotCelebrate },
+    sleep: { file: 'sleep.png', frames: 2, fps: 1.6, url: elliotSleep }
+  }
+};
+
+export const BYTE_MANIFEST: CharacterManifest = {
+  id: 'byte',
+  name: 'Byte',
+  tagline: 'Cute Astro-Bot & WALL-E style hover droid with glowing cyan LED visor',
+  author: 'Sweepie Pixel Pack',
+  kind: 'spritesheet',
+  pixelated: true,
+  width: 116,
+  height: 116,
+  accentColor: '#38bdf8',
+  speechLines: {
+    idle: [
+      'Directive: Tidy Desktop! 🤖✨',
+      'Beep-boop! Ready to sort~',
+      'Sensors detect cozy vibes!'
+    ],
+    walk: [
+      'Thrusters engaged! 🤖💨',
+      'Hovering right over~',
+      'Scanning sector!'
+    ],
+    inspect: [
+      'Analyzing object... *beep*',
+      'Clutter anomaly spotted!'
+    ],
+    sweep: [
+      'Compacting clutter! ✨',
+      'Energy sweep engaged! 🤖',
+      'Filing neatly~ *boop*'
+    ],
+    celebrate: [
+      '100% Optimal Tidiness! 🤖✨',
+      'Ta-da!! Directive complete! 🎉'
+    ],
+    sleep: ['Low battery... zZz', 'Standby mode~ zZz']
+  },
+  sheets: {
+    idle: { file: 'idle.png', frames: 4, fps: 3.2, url: byteIdle },
+    walk: { file: 'walk.png', frames: 4, fps: 8.5, url: byteWalk },
+    inspect: { file: 'inspect.png', frames: 2, fps: 4.0, url: byteInspect },
+    sweep: { file: 'sweep.png', frames: 4, fps: 9.0, url: byteSweep },
+    celebrate: { file: 'celebrate.png', frames: 2, fps: 5.0, url: byteCelebrate },
+    sleep: { file: 'sleep.png', frames: 2, fps: 1.6, url: byteSleep }
+  }
+};
+
+export const CLIPPY_MANIFEST: CharacterManifest = {
+  id: 'clippy',
+  name: 'Clippy',
+  tagline: 'Redeemed retro paperclip assistant armed with a sunny feather duster',
+  author: 'Sweepie Pixel Pack',
+  kind: 'spritesheet',
+  pixelated: true,
+  width: 116,
+  height: 116,
+  accentColor: '#eab308',
+  speechLines: {
+    idle: [
+      "It looks like you're organizing! ✨",
+      'Would you like help tidying up?',
+      "I'm actually helpful now, promise!"
+    ],
+    walk: [
+      'Hopping right over! 📎',
+      'On my way to help!',
+      'Boing boing~'
+    ],
+    inspect: [
+      'It looks like a duplicate file!',
+      'Hmm, should I file this away?'
+    ],
+    sweep: [
+      'Dusting it spotless! ✨',
+      'Swish swish~ Redemption arc!',
+      'Filing neatly for you!'
+    ],
+    celebrate: [
+      'Redemption complete! 📎✨',
+      'Your desktop looks amazing! 🎉'
+    ],
+    sleep: ['Screensaver mode... zZz', 'Paperclip nap... zZz']
+  },
+  sheets: {
+    idle: { file: 'idle.png', frames: 4, fps: 3.2, url: clippyIdle },
+    walk: { file: 'walk.png', frames: 4, fps: 8.5, url: clippyWalk },
+    inspect: { file: 'inspect.png', frames: 2, fps: 3.5, url: clippyInspect },
+    sweep: { file: 'sweep.png', frames: 4, fps: 9.0, url: clippySweep },
+    celebrate: { file: 'celebrate.png', frames: 2, fps: 4.5, url: clippyCelebrate },
+    sleep: { file: 'sleep.png', frames: 2, fps: 1.6, url: clippySleep }
+  }
+};
+
 export const MOCHI_VECTOR_MANIFEST: CharacterManifest = {
   id: 'mochi-vector',
   name: 'Mochi Classic',
@@ -157,6 +318,9 @@ export const BUILTIN_CHARACTERS: CharacterManifest[] = [
   MOCHI_MANIFEST,
   NEKO_MANIFEST,
   DEXTER_MANIFEST,
+  ELLIOT_MANIFEST,
+  BYTE_MANIFEST,
+  CLIPPY_MANIFEST,
   MOCHI_VECTOR_MANIFEST,
   NEKO_VECTOR_MANIFEST
 ];

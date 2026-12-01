@@ -19,6 +19,8 @@ function isChromaKey(r, g, b, a, bg, mode) {
     const rbMin = Math.min(r, b);
     const excessMagenta = rbMin - g;
     if (r >= 150 && b >= 150 && excessMagenta >= 50) return true;
+    // Also strip dark-magenta cast shadows (e.g. jump shadows on magenta key)
+    if (r >= 95 && b >= 95 && g <= 65 && excessMagenta >= 45) return true;
     const dist = Math.hypot(r - bg.r, g - bg.g, b - bg.b);
     if (dist < 72 && excessMagenta >= 30) return true;
     return false;

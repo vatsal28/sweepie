@@ -734,7 +734,7 @@ export function registerIpcHandlers(windows: AppWindows): {
 
   ipcMain.handle('sweepie:undo-last-sweep', handleUndoLastSweep);
 
-  const CHARACTER_CYCLE = ['mochi', 'neko', 'dexter'];
+  const CHARACTER_CYCLE = ['mochi', 'neko', 'dexter', 'elliot', 'byte', 'clippy'];
 
   const switchCharacter = async (characterId: string) => {
     const current = await loadSettings();

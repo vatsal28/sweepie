@@ -99,6 +99,18 @@ export function createAppTray(callbacks: TrayCallbacks): Tray {
         {
           label: 'Dexter (Forensic Neat-Freak)',
           click: () => callbacks.onSwitchCharacter('dexter')
+        },
+        {
+          label: 'Elliot (Mr. Robot Hacker)',
+          click: () => callbacks.onSwitchCharacter('elliot')
+        },
+        {
+          label: 'Byte (Astro / WALL-E Droid)',
+          click: () => callbacks.onSwitchCharacter('byte')
+        },
+        {
+          label: 'Clippy (Redeemed Paperclip)',
+          click: () => callbacks.onSwitchCharacter('clippy')
         }
       ]
     },

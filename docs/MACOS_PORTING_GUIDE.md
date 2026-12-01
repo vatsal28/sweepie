@@ -31,6 +31,9 @@ All artwork is already verified frame-by-frame for zero AI limb/edge artifacts a
 | **Mochi** (Kawaii Roomba) | `src/renderer/assets/characters/mochi/{idle,walk,inspect,sweep,celebrate,sleep}.png` | `assets/master-sheets/mochi-sheet.png` | Green (`#00FF00`) |
 | **Neko** (Bipedal Chibi Cat + Duster) | `src/renderer/assets/characters/neko/{idle,walk,inspect,sweep,celebrate,sleep}.png` | `assets/master-sheets/neko-sheet.png` | Green (`#00FF00`) |
 | **Dexter** (Forensic Neat-Freak + Broom) | `src/renderer/assets/characters/dexter/{idle,walk,inspect,sweep,celebrate,sleep}.png` | `assets/master-sheets/dexter-sheet.png` | Magenta (`#FF00FF`) |
+| **Elliot** (*Mr. Robot* Hacker + Terminal) | `src/renderer/assets/characters/elliot/{idle,walk,inspect,sweep,celebrate,sleep}.png` | `assets/master-sheets/elliot-sheet.png` | Magenta (`#FF00FF`) |
+| **Byte** (Astro-Bot / WALL-E Hover Droid) | `src/renderer/assets/characters/byte/{idle,walk,inspect,sweep,celebrate,sleep}.png` | `assets/master-sheets/byte-sheet.png` | Magenta (`#FF00FF`) |
+| **Clippy** (Redeemed Paperclip + Duster) | `src/renderer/assets/characters/clippy/{idle,walk,inspect,sweep,celebrate,sleep}.png` | `assets/master-sheets/clippy-sheet.png` | Magenta (`#FF00FF`) |
 
 **Frame layout per strip:**
 - `idle.png` — 4 horizontal frames (`~3.0–3.5 fps`)
