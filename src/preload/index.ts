@@ -1,0 +1,81 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type {
+  CharacterManifest,
+  DesktopIconPoint,
+  OverlayCommand,
+  SweepAction,
+  SweepPlan,
+  SweepProgressEvent,
+  SweepSettings,
+  UndoResult,
+  UndoSession
+} from '../core/types';
+
+export interface SweepieBridge {
+  getSettings: () => Promise<SweepSettings>;
+  saveSettings: (settings: SweepSettings) => Promise<SweepSettings>;
+  scanDesktop: () => Promise<SweepPlan>;
+  executeSweep: (actions: SweepAction[]) => Promise<UndoSession>;
+  cancelSweep: () => Promise<void>;
+  notifyArrivedAtIcon: (actionId: string) => void;
+  listHistory: () => Promise<UndoSession[]>;
+  undoSession: (sessionId: string) => Promise<UndoResult>;
+  resetSandbox: () => Promise<DesktopIconPoint[]>;
+  getSandboxIcons: () => Promise<DesktopIconPoint[]>;
+  listCustomCharacters: () => Promise<CharacterManifest[]>;
+  openRootFolder: () => Promise<void>;
+  openCharactersFolder: () => Promise<void>;
+  openRecycleBin: () => Promise<void>;
+  setOverlayIgnoreMouse: (ignore: boolean) => void;
+  openPanel: () => void;
+  openPanelIfHidden: () => void;
+  summonCompanion: () => void;
+  spawnDustBunny: () => void;
+  onOverlayCommand: (listener: (cmd: OverlayCommand) => void) => () => void;
+  onSweepProgress: (listener: (event: SweepProgressEvent) => void) => () => void;
+  onDesktopChanged: (listener: (fileName: string) => void) => () => void;
+}
+
+const api: SweepieBridge = {
+  getSettings: () => ipcRenderer.invoke('sweepie:get-settings'),
+  saveSettings: (settings) => ipcRenderer.invoke('sweepie:save-settings', settings),
+  scanDesktop: () => ipcRenderer.invoke('sweepie:scan-desktop'),
+  executeSweep: (actions) => ipcRenderer.invoke('sweepie:execute-sweep', actions),
+  cancelSweep: () => ipcRenderer.invoke('sweepie:cancel-sweep'),
+  notifyArrivedAtIcon: (actionId) =>
+    ipcRenderer.send('sweepie:arrived-at-icon', actionId),
+  listHistory: () => ipcRenderer.invoke('sweepie:list-history'),
+  undoSession: (sessionId) => ipcRenderer.invoke('sweepie:undo-session', sessionId),
+  resetSandbox: () => ipcRenderer.invoke('sweepie:reset-sandbox'),
+  getSandboxIcons: () => ipcRenderer.invoke('sweepie:get-sandbox-icons'),
+  listCustomCharacters: () => ipcRenderer.invoke('sweepie:list-custom-characters'),
+  openRootFolder: () => ipcRenderer.invoke('sweepie:open-root-folder'),
+  openCharactersFolder: () => ipcRenderer.invoke('sweepie:open-characters-folder'),
+  openRecycleBin: () => ipcRenderer.invoke('sweepie:open-recycle-bin'),
+  setOverlayIgnoreMouse: (ignore) =>
+    ipcRenderer.send('sweepie:overlay-ignore-mouse', ignore),
+  openPanel: () => ipcRenderer.send('sweepie:open-panel'),
+  openPanelIfHidden: () => ipcRenderer.send('sweepie:open-panel-if-hidden'),
+  summonCompanion: () => ipcRenderer.send('sweepie:summon-companion'),
+  spawnDustBunny: () => ipcRenderer.send('sweepie:spawn-dust-bunny'),
+  onOverlayCommand: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, cmd: OverlayCommand) =>
+      listener(cmd);
+    ipcRenderer.on('sweepie:overlay-command', handler);
+    return () => ipcRenderer.removeListener('sweepie:overlay-command', handler);
+  },
+  onSweepProgress: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, ev: SweepProgressEvent) =>
+      listener(ev);
+    ipcRenderer.on('sweepie:sweep-progress', handler);
+    return () => ipcRenderer.removeListener('sweepie:sweep-progress', handler);
+  },
+  onDesktopChanged: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, fileName: string) =>
+      listener(fileName);
+    ipcRenderer.on('sweepie:desktop-changed', handler);
+    return () => ipcRenderer.removeListener('sweepie:desktop-changed', handler);
+  }
+};
+
+contextBridge.exposeInMainWorld('sweepie', api);

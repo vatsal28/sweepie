@@ -1,0 +1,71 @@
+import React, { useEffect, useState } from 'react';
+import type { CharacterManifest, CharacterState } from '../../core/types';
+
+interface SpriteSheetRendererProps {
+  manifest: CharacterManifest;
+  state: CharacterState;
+  facing: 'left' | 'right';
+  size?: number;
+}
+
+/**
+ * Renders crisp pixel-art or illustrated horizontal PNG sprite-sheet packs
+ * with subtle 60fps micro-motion and grounded drop shadow so sprites pop over any wallpaper.
+ */
+export const SpriteSheetRenderer: React.FC<SpriteSheetRendererProps> = ({
+  manifest,
+  state,
+  facing,
+  size
+}) => {
+  const sheet = manifest.sheets?.[state] ?? manifest.sheets?.idle;
+  const [frame, setFrame] = useState(0);
+
+  const frames = Math.max(1, sheet?.frames ?? 1);
+  const fps = Math.max(0.5, sheet?.fps ?? 6);
+  const displayW = size ?? manifest.width ?? 116;
+  const displayH = size ?? manifest.height ?? 116;
+
+  useEffect(() => {
+    setFrame(0);
+    if (frames <= 1) return;
+    const interval = window.setInterval(() => {
+      setFrame((prev) => (prev + 1) % frames);
+    }, Math.round(1000 / fps));
+    return () => window.clearInterval(interval);
+  }, [frames, fps, state, manifest.id]);
+
+  if (!sheet?.url) {
+    return (
+      <div
+        className="custom-sprite-fallback"
+        style={{ width: displayW, height: displayH, borderColor: manifest.accentColor }}
+      >
+        <span>{manifest.name}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`sprite-wrapper sprite-state-${state}`}
+      style={{ width: displayW, height: displayH }}
+      aria-label={manifest.name}
+    >
+      <div className="sprite-ground-shadow" />
+      <div
+        className={`custom-sprite-box ${manifest.pixelated ? 'sprite-pixelated' : ''}`}
+        style={{
+          width: displayW,
+          height: displayH,
+          backgroundImage: `url("${sheet.url}")`,
+          backgroundRepeat: 'no-repeat',
+          backgroundSize: `${displayW * frames}px ${displayH}px`,
+          backgroundPosition: `-${frame * displayW}px 0px`,
+          transform: facing === 'left' ? 'scaleX(-1)' : 'none',
+          imageRendering: manifest.pixelated ? 'pixelated' : 'auto'
+        }}
+      />
+    </div>
+  );
+};

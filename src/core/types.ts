@@ -1,0 +1,169 @@
+export type ActionKind = 'duplicate' | 'sort' | 'trash-suggestion';
+
+export type CharacterState =
+  | 'idle'
+  | 'walk'
+  | 'inspect'
+  | 'sweep'
+  | 'celebrate'
+  | 'sleep';
+
+export interface DesktopIconPoint {
+  filePath: string;
+  fileName: string;
+  /** Screen coordinates in Electron DIPs (device-independent pixels). */
+  x: number;
+  y: number;
+  /** Raw Windows IFolderView client coordinates for exact icon position restore. */
+  rawX?: number;
+  rawY?: number;
+  width?: number;
+  height?: number;
+}
+
+export interface SavedIconPosition {
+  filePath: string;
+  rawX: number;
+  rawY: number;
+}
+
+export interface SweepAction {
+  id: string;
+  kind: ActionKind;
+  sourcePath: string;
+  fileName: string;
+  isDirectory: boolean;
+  targetPath?: string;
+  category?: string;
+  reason: string;
+  sizeBytes: number;
+  selected: boolean;
+  duplicateGroupId?: string;
+  keptOriginalPath?: string;
+  iconPos?: { x: number; y: number };
+}
+
+export interface SweepPlan {
+  scanId: string;
+  rootDir: string;
+  isSandbox: boolean;
+  scannedAt: string;
+  totalEntries: number;
+  skippedCount: number;
+  actions: SweepAction[];
+  reclaimableBytes: number;
+  usedRealIconCoords: boolean;
+}
+
+export interface SortRule {
+  category: string;
+  extensions: string[];
+  namePrefixes?: string[];
+}
+
+export interface SweepSettings {
+  mode: 'sandbox' | 'real';
+  activeCharacterId: string;
+  ignoreShortcuts: boolean;
+  ignoreExistingFolders: boolean;
+  installerAgeDays: number;
+  screenshotAgeDays: number;
+  largeFileMb: number;
+  largeFileAgeDays: number;
+  animationSpeed: 'cozy' | 'normal' | 'zippy';
+  soundEnabled: boolean;
+  showSpeechBubbles: boolean;
+  quietMode: boolean;
+  idlePatrol: boolean;
+  autoNap: boolean;
+  dustBunnyHunt: boolean;
+  clutterWatchdog: boolean;
+  cursorPeek: boolean;
+  customRules: SortRule[];
+  ignorePatterns: string[];
+}
+
+export interface UndoRecord {
+  actionId: string;
+  kind: ActionKind;
+  sourcePath: string;
+  targetPath?: string;
+  status: 'moved' | 'trashed' | 'failed';
+  error?: string;
+}
+
+export interface UndoSession {
+  sessionId: string;
+  rootDir: string;
+  isSandbox: boolean;
+  executedAt: string;
+  undoneAt?: string;
+  createdDirs: string[];
+  savedIconPositions?: SavedIconPosition[];
+  records: UndoRecord[];
+}
+
+export interface UndoResult {
+  sessionId: string;
+  restoredCount: number;
+  restoredTrashCount: number;
+  restoredIconPosCount: number;
+  trashedNoteCount: number;
+  errors: string[];
+}
+
+export interface SpriteSheetDef {
+  file: string;
+  frames: number;
+  fps: number;
+}
+
+export interface CharacterManifest {
+  id: string;
+  name: string;
+  tagline: string;
+  author: string;
+  kind: 'svg-rig' | 'spritesheet';
+  pixelated?: boolean;
+  width: number;
+  height: number;
+  accentColor: string;
+  speechLines: Record<CharacterState, string[]>;
+  /** Resolved file:// or data URLs for spritesheet packs */
+  sheets?: Partial<Record<CharacterState, SpriteSheetDef & { url?: string }>>;
+}
+
+export interface OverlayCommand {
+  type:
+    | 'set-character'
+    | 'set-settings'
+    | 'set-sandbox-icons'
+    | 'start-sweep-step'
+    | 'action-completed'
+    | 'sweep-finished'
+    | 'reset-idle'
+    | 'summon'
+    | 'spawn-dust-bunny'
+    | 'clutter-spotted';
+  characterId?: string;
+  settings?: SweepSettings;
+  sandboxIcons?: DesktopIconPoint[];
+  action?: SweepAction;
+  stepIndex?: number;
+  totalSteps?: number;
+  success?: boolean;
+  summaryText?: string;
+  spottedFile?: {
+    fileName: string;
+    filePath: string;
+    iconPos?: { x: number; y: number };
+  };
+}
+
+export interface SweepProgressEvent {
+  phase: 'starting' | 'walking' | 'sweeping' | 'completed' | 'finished' | 'cancelled';
+  currentIndex: number;
+  total: number;
+  action?: SweepAction;
+  session?: UndoSession;
+}

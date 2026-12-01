@@ -1,0 +1,30 @@
+appId: com.sweepie.desktop
+productName: Sweepie
+copyright: Copyright © 2026 Sweepie Contributors
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - src/platform/*.ps1
+  - package.json
+extraResources:
+  - from: src/platform
+    to: platform
+    filter:
+      - "*.ps1"
+win:
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Sweepie

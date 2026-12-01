@@ -1,0 +1,112 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import type { SortRule, SweepSettings } from './types';
+
+export const DEFAULT_SORT_RULES: SortRule[] = [
+  {
+    category: 'Screenshots',
+    extensions: ['.png', '.jpg', '.jpeg', '.webp'],
+    namePrefixes: ['screenshot', 'capture', 'snip', 'screen shot', 'recording']
+  },
+  {
+    category: 'Images',
+    extensions: ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg', '.ico', '.heic', '.avif']
+  },
+  {
+    category: 'Documents',
+    extensions: ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.md', '.rtf', '.csv', '.odt']
+  },
+  {
+    category: 'Installers',
+    extensions: ['.exe', '.msi', '.msix', '.appx', '.dmg', '.pkg']
+  },
+  {
+    category: 'Archives',
+    extensions: ['.zip', '.7z', '.rar', '.tar', '.gz', '.bz2', '.xz']
+  },
+  {
+    category: 'Media',
+    extensions: ['.mp4', '.mov', '.mkv', '.avi', '.webm', '.mp3', '.wav', '.flac', '.m4a', '.ogg']
+  },
+  {
+    category: 'Code & Data',
+    extensions: ['.json', '.yaml', '.yml', '.xml', '.sql', '.js', '.ts', '.tsx', '.jsx', '.py', '.html', '.css', '.ps1', '.sh']
+  }
+];
+
+export const PROTECTED_NAMES = new Set([
+  'desktop.ini',
+  'thumbs.db',
+  '.ds_store',
+  'ntuser.dat'
+]);
+
+export const DEFAULT_SETTINGS: SweepSettings = {
+  mode: 'sandbox',
+  activeCharacterId: 'mochi',
+  ignoreShortcuts: true,
+  ignoreExistingFolders: true,
+  installerAgeDays: 14,
+  screenshotAgeDays: 30,
+  largeFileMb: 100,
+  largeFileAgeDays: 60,
+  animationSpeed: 'normal',
+  soundEnabled: true,
+  showSpeechBubbles: true,
+  quietMode: false,
+  idlePatrol: true,
+  autoNap: true,
+  dustBunnyHunt: true,
+  clutterWatchdog: true,
+  cursorPeek: true,
+  customRules: DEFAULT_SORT_RULES,
+  ignorePatterns: []
+};
+
+export function getSweepieDataDir(): string {
+  return path.join(os.homedir(), '.sweepie');
+}
+
+export function getSettingsPath(): string {
+  return path.join(getSweepieDataDir(), 'settings.json');
+}
+
+export function getHistoryDir(): string {
+  return path.join(getSweepieDataDir(), 'history');
+}
+
+export function getCustomCharactersDir(): string {
+  return path.join(getSweepieDataDir(), 'characters');
+}
+
+export function getSandboxDir(): string {
+  return path.join(getSweepieDataDir(), 'sandbox-desktop');
+}
+
+export async function loadSettings(settingsPath = getSettingsPath()): Promise<SweepSettings> {
+  try {
+    const raw = await fs.readFile(settingsPath, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<SweepSettings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      customRules:
+        Array.isArray(parsed.customRules) && parsed.customRules.length > 0
+          ? parsed.customRules
+          : DEFAULT_SORT_RULES,
+      ignorePatterns: Array.isArray(parsed.ignorePatterns) ? parsed.ignorePatterns : []
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export async function saveSettings(
+  settings: SweepSettings,
+  settingsPath = getSettingsPath()
+): Promise<SweepSettings> {
+  await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+  await fs.writeFile(settingsPath, JSON.stringify(settings, null, 2), 'utf8');
+  return settings;
+}
