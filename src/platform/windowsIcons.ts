@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
@@ -220,4 +220,130 @@ export async function restoreWindowsDesktopIconPositions(
       return { positioned: 0, missing: targets.length, autoArrange: false };
     }
   });
+}
+
+export interface DesktopPositionSession {
+  position: (targets: SavedIconPosition[]) => Promise<IconPositionRestoreOutput>;
+  close: () => void;
+}
+
+/**
+ * Keeps a single compiled PowerShell/COM worker alive so icons can be positioned
+ * one-by-one in < 5ms per icon during the live carry-and-place animation!
+ */
+export async function createDesktopPositionSession(): Promise<DesktopPositionSession | null> {
+  if (process.platform !== 'win32') return null;
+  const scriptPath = resolvePlatformScript('setDesktopIcons.ps1');
+  if (!scriptPath) return null;
+
+  const child = spawn(
+    'powershell.exe',
+    [
+      '-STA',
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      scriptPath,
+      '-Stream'
+    ],
+    {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'ignore']
+    }
+  );
+
+  let buffer = '';
+  let waiter: ((line: string) => void) | null = null;
+  let closed = false;
+
+  const nextLine = (timeoutMs: number): Promise<string | null> =>
+    new Promise((resolve) => {
+      if (closed) {
+        resolve(null);
+        return;
+      }
+      const nlIdx = buffer.indexOf('\n');
+      if (nlIdx >= 0) {
+        const line = buffer.slice(0, nlIdx).trim();
+        buffer = buffer.slice(nlIdx + 1);
+        resolve(line);
+        return;
+      }
+      const timer = setTimeout(() => {
+        waiter = null;
+        resolve(null);
+      }, timeoutMs);
+      waiter = (line: string) => {
+        clearTimeout(timer);
+        waiter = null;
+        resolve(line);
+      };
+    });
+
+  child.stdout?.on('data', (chunk: Buffer) => {
+    buffer += chunk.toString('utf8');
+    while (waiter) {
+      const nlIdx = buffer.indexOf('\n');
+      if (nlIdx < 0) break;
+      const line = buffer.slice(0, nlIdx).trim();
+      buffer = buffer.slice(nlIdx + 1);
+      const fn = waiter;
+      waiter = null;
+      fn(line);
+    }
+  });
+
+  child.on('exit', () => {
+    closed = true;
+    if (waiter) {
+      const fn = waiter;
+      waiter = null;
+      fn('');
+    }
+  });
+
+  const ready = await nextLine(6000);
+  if (ready !== 'READY') {
+    try {
+      child.kill();
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  return {
+    position: async (targets: SavedIconPosition[]) => {
+      if (closed || targets.length === 0) {
+        return { positioned: 0, missing: 0, autoArrange: false };
+      }
+      child.stdin?.write(`${JSON.stringify(targets)}\n`);
+      const line = await nextLine(3000);
+      if (!line || !line.startsWith('{')) {
+        return { positioned: 0, missing: targets.length, autoArrange: false };
+      }
+      try {
+        const parsed = JSON.parse(line) as Partial<IconPositionRestoreOutput>;
+        return {
+          positioned: typeof parsed.positioned === 'number' ? parsed.positioned : 0,
+          missing: typeof parsed.missing === 'number' ? parsed.missing : 0,
+          autoArrange: Boolean(parsed.autoArrange)
+        };
+      } catch {
+        return { positioned: 0, missing: targets.length, autoArrange: false };
+      }
+    },
+    close: () => {
+      if (closed) return;
+      closed = true;
+      try {
+        child.stdin?.write('EXIT\n');
+        child.stdin?.end();
+      } catch {
+        // ignore
+      }
+    }
+  };
 }

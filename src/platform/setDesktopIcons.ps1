@@ -1,10 +1,12 @@
 # Sweepie Windows Desktop Icon Position Restorer
 # Uses official documented Shell COM API (IShellWindows + IFolderView::SelectAndPositionItems).
-# Usage: powershell.exe -STA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File setDesktopIcons.ps1 -InputPath <jsonFile>
+# Usage:
+#   Batch:  powershell.exe -STA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File setDesktopIcons.ps1 -InputPath <jsonFile>
+#   Stream: powershell.exe -STA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File setDesktopIcons.ps1 -Stream
 
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$InputPath
+    [string]$InputPath = '',
+    [switch]$Stream
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -230,19 +232,14 @@ public static class SweepieDesktopPositioner {
 }
 "@
 
-try {
-    if (-not (Test-Path -LiteralPath $InputPath)) {
-        Write-Output '{"positioned":0,"missing":0,"autoArrange":false}'
-        exit 0
+function Invoke-RestoreFromJson([string]$rawJson) {
+    if ([string]::IsNullOrWhiteSpace($rawJson)) {
+        return '{"positioned":0,"missing":0,"autoArrange":false}'
     }
-    $raw = Get-Content -LiteralPath $InputPath -Raw -Encoding UTF8
-    $parsed = $raw | ConvertFrom-Json
+    $parsed = $rawJson | ConvertFrom-Json
     if ($null -eq $parsed) {
-        Write-Output '{"positioned":0,"missing":0,"autoArrange":false}'
-        exit 0
+        return '{"positioned":0,"missing":0,"autoArrange":false}'
     }
-
-    Add-Type -TypeDefinition $csharp -Language CSharp -ErrorAction Stop | Out-Null
     $list = New-Object System.Collections.Generic.List[SweepieIconTarget]
     foreach ($entry in @($parsed)) {
         if ($null -ne $entry.filePath) {
@@ -254,7 +251,35 @@ try {
         }
     }
     $result = [SweepieDesktopPositioner]::RestorePositions($list.ToArray())
-    $result | ConvertTo-Json -Compress
+    return ($result | ConvertTo-Json -Compress)
+}
+
+try {
+    Add-Type -TypeDefinition $csharp -Language CSharp -ErrorAction Stop | Out-Null
+
+    if ($Stream) {
+        [Console]::Out.WriteLine("READY")
+        [Console]::Out.Flush()
+        while ($true) {
+            $line = [Console]::In.ReadLine()
+            if ($null -eq $line -or $line.Trim() -eq "EXIT") { break }
+            try {
+                $outJson = Invoke-RestoreFromJson $line
+                [Console]::Out.WriteLine($outJson)
+            } catch {
+                [Console]::Out.WriteLine('{"positioned":0,"missing":0,"autoArrange":false}')
+            }
+            [Console]::Out.Flush()
+        }
+        exit 0
+    }
+
+    if ([string]::IsNullOrWhiteSpace($InputPath) -or -not (Test-Path -LiteralPath $InputPath)) {
+        Write-Output '{"positioned":0,"missing":0,"autoArrange":false}'
+        exit 0
+    }
+    $raw = Get-Content -LiteralPath $InputPath -Raw -Encoding UTF8
+    Write-Output (Invoke-RestoreFromJson $raw)
 } catch {
     Write-Output '{"positioned":0,"missing":0,"autoArrange":false}'
 }

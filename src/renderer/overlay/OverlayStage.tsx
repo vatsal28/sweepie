@@ -98,6 +98,7 @@ export const OverlayStage: React.FC = () => {
   const [dockPinned, setDockPinned] = useState(false);
   const [showArrangePrompt, setShowArrangePrompt] = useState(false);
   const [arrangingIcons, setArrangingIcons] = useState(false);
+  const [carriedLabel, setCarriedLabel] = useState<string | null>(null);
   const [sandboxIcons, setSandboxIcons] = useState<DesktopIconPoint[]>([]);
   const [activeTargetPath, setActiveTargetPath] = useState<string | null>(null);
   const [particles, setParticles] = useState<Particle[]>([]);
@@ -539,24 +540,79 @@ export const OverlayStage: React.FC = () => {
         setShowArrangePrompt(false);
         setArrangingIcons(false);
       }
+      if (cmd.type === 'arrange-step' && cmd.arrangeStep) {
+        const step = cmd.arrangeStep;
+        isSweepingRef.current = true;
+        setShowArrangePrompt(false);
+        setArrangingIcons(true);
+        clearIdleTimers();
+        clearDustBunny();
+        lastActiveAtRef.current = performance.now();
+
+        const pickX = Math.max(16, Math.min(window.innerWidth - 140, step.fromPos.x - 16));
+        const pickY = Math.max(24, Math.min(window.innerHeight - 140, step.fromPos.y - 14));
+        const dropX = Math.max(16, Math.min(window.innerWidth - 140, step.toPos.x - 16));
+        const dropY = Math.max(24, Math.min(window.innerHeight - 140, step.toPos.y - 14));
+
+        setActiveTargetPath(step.filePath);
+        setCarriedLabel(null);
+        setCharState('walk');
+        showBubble(`Moving "${step.fileName}"~ ✨`, 3600);
+
+        // Leg 1: Walk briskly to icon's current spot and pick it up
+        targetRef.current = {
+          x: pickX,
+          y: pickY,
+          speedScale: 1.35,
+          onArrive: () => {
+            if (settingsRef.current?.soundEnabled) playBoop();
+            spawnBurst(pickX + 56, pickY + 62, 6, 'sparkle', ['#fbbf24', '#f472b6', '#c084fc']);
+            setCarriedLabel(step.fileName);
+
+            // Leg 2: Carry icon briskly to its neat column slot and place it down
+            targetRef.current = {
+              x: dropX,
+              y: dropY,
+              speedScale: 1.35,
+              onArrive: () => {
+                setCarriedLabel(null);
+                setActiveTargetPath(null);
+                setCharState('sweep');
+                spawnBurst(dropX + 58, dropY + 72, 10, 'sparkle', [
+                  '#34d399',
+                  '#fbbf24',
+                  '#f472b6',
+                  '#38bdf8'
+                ]);
+                if (settingsRef.current?.soundEnabled) playSweepPop();
+                window.sweepie.notifyArrivedAtIcon(step.stepId);
+              }
+            };
+          }
+        };
+      }
       if (cmd.type === 'arrange-completed') {
+        isSweepingRef.current = false;
         setShowArrangePrompt(false);
         setArrangingIcons(false);
+        setCarriedLabel(null);
+        setActiveTargetPath(null);
         lastActiveAtRef.current = performance.now();
         setCharState('celebrate');
         showBubble(cmd.summaryText || 'All lined up nice & neat! ✨', 3800);
         if (settingsRef.current?.soundEnabled) playCelebrateChime();
-        spawnBurst(posRef.current.x + 58, posRef.current.y + 44, 20, 'sparkle', [
+        spawnBurst(posRef.current.x + 58, posRef.current.y + 44, 24, 'confetti', [
           '#34d399',
           '#fbbf24',
           '#f472b6',
-          '#38bdf8'
+          '#38bdf8',
+          '#a78bfa'
         ]);
         idleTimerRef.current = window.setTimeout(() => {
           if (!isSweepingRef.current) {
             setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
           }
-        }, 2400);
+        }, 2600);
       }
       if (cmd.type === 'reset-idle') {
         isSweepingRef.current = false;
@@ -923,13 +979,19 @@ export const OverlayStage: React.FC = () => {
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
-        {speech && (
-          <div
-            className="speech-bubble"
-            style={{ borderColor: activeManifest.accentColor }}
-          >
-            {speech}
+        {carriedLabel ? (
+          <div className="carried-badge" style={{ borderColor: activeManifest.accentColor }}>
+            {getIconEmoji(carriedLabel)} {carriedLabel}
           </div>
+        ) : (
+          speech && (
+            <div
+              className="speech-bubble"
+              style={{ borderColor: activeManifest.accentColor }}
+            >
+              {speech}
+            </div>
+          )
         )}
 
         <div

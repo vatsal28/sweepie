@@ -167,6 +167,37 @@ body.panel-mode #root {
   pointer-events: none;
 }
 
+.carried-badge {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(255, 251, 235, 0.97);
+  border: 2px solid #fbbf24;
+  color: #3c2a4d;
+  font-size: 11.5px;
+  font-weight: 800;
+  box-shadow: 0 8px 18px rgba(180, 83, 9, 0.22);
+  animation: carryBob 0.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes carryBob {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0px);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-5px);
+  }
+}
+
 .companion-hover-dock {
   margin-top: -6px;
   animation: bubblePop 0.16s ease;

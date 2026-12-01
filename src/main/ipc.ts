@@ -29,6 +29,7 @@ import type {
 } from '../core/types';
 import { loadCustomCharacterPacks } from '../platform/customCharacters';
 import {
+  createDesktopPositionSession,
   getWindowsDesktopIcons,
   restoreFromWindowsRecycleBin,
   restoreWindowsDesktopIconPositions
@@ -466,6 +467,16 @@ export function registerIpcHandlers(windows: AppWindows): {
     sendToOverlay({ type: 'dismiss-arrange-prompt' });
     const settings = await loadSettings();
 
+    const toOverlayDip = (pt: { x: number; y: number }) => {
+      try {
+        const dip = screen.screenToDipPoint(pt);
+        const origin = screen.getPrimaryDisplay().workArea;
+        return { x: Math.round(dip.x - origin.x), y: Math.round(dip.y - origin.y) };
+      } catch {
+        return pt;
+      }
+    };
+
     if (settings.mode === 'sandbox') {
       const sandboxDir = await ensureSandboxDesktop(getSandboxDir());
       const workArea = getOverlayWorkArea();
@@ -474,25 +485,54 @@ export function registerIpcHandlers(windows: AppWindows): {
         icons: rawIcons.map((i) => ({ ...i, spacingX: 104, spacingY: 108 })),
         workAreaHeightPx: workArea.height
       });
-      const arrangedPoints: DesktopIconPoint[] = arrangedTargets.map((t) => ({
-        filePath: t.filePath,
-        fileName: path.basename(t.filePath),
-        x: Math.min(workArea.width - 120, Math.max(40, t.rawX)),
-        y: Math.max(48, t.rawY),
-        width: 76,
-        height: 80
-      }));
-      sendToOverlay({ type: 'set-sandbox-icons', sandboxIcons: arrangedPoints });
+
+      const liveIcons = rawIcons.map((i) => ({ ...i }));
+      const byPath = new Map(liveIcons.map((i) => [i.filePath.toLowerCase(), i]));
+      let movedCount = 0;
+
+      for (let idx = 0; idx < arrangedTargets.length; idx++) {
+        const target = arrangedTargets[idx];
+        const cur = byPath.get(target.filePath.toLowerCase());
+        if (!cur) continue;
+        const toX = Math.min(workArea.width - 120, Math.max(40, target.rawX));
+        const toY = Math.max(48, target.rawY);
+        if (Math.hypot(toX - cur.x, toY - cur.y) <= 10) continue;
+
+        const stepId = `arr-${Date.now()}-${idx}`;
+        sendToOverlay({
+          type: 'arrange-step',
+          arrangeStep: {
+            stepId,
+            fileName: cur.fileName,
+            filePath: cur.filePath,
+            fromPos: { x: cur.x, y: cur.y },
+            toPos: { x: toX, y: toY }
+          }
+        });
+        await waitForOverlayArrival(stepId, 5000);
+        cur.x = toX;
+        cur.y = toY;
+        movedCount++;
+        sendToOverlay({
+          type: 'set-sandbox-icons',
+          sandboxIcons: liveIcons.map((i) => ({ ...i }))
+        });
+        await delay(90);
+      }
+
       sendToOverlay({
         type: 'arrange-completed',
-        summaryText: `Lined up ${arrangedPoints.length} icons nice & neat! ✨`
+        summaryText:
+          movedCount > 0
+            ? `Lined up ${movedCount} icon${movedCount === 1 ? '' : 's'} nice & neat! ✨`
+            : 'Icons are already lined up neatly! ✨'
       });
-      return { arrangedCount: arrangedPoints.length, autoArrange: false };
+      return { arrangedCount: movedCount, autoArrange: false };
     }
 
     // Real Windows Desktop: wait briefly for Explorer to show any newly created category folders
     await delay(250);
-    const icons = await getWindowsDesktopIcons();
+    const icons = await getWindowsDesktopIcons(toOverlayDip);
     if (icons.length === 0) {
       return { arrangedCount: 0, autoArrange: false };
     }
@@ -500,15 +540,114 @@ export function registerIpcHandlers(windows: AppWindows): {
     const display = screen.getPrimaryDisplay();
     const workAreaHeightPx = Math.round(display.workArea.height * display.scaleFactor);
     const targets = await computeNeatIconLayout({ icons, workAreaHeightPx });
-    const res = await restoreWindowsDesktopIconPositions(targets);
+
+    // Build move queue for icons that actually need repositioning
+    const iconByPath = new Map(icons.map((i) => [i.filePath.toLowerCase(), i]));
+    const pendingMoves = targets
+      .map((target) => {
+        const cur = iconByPath.get(target.filePath.toLowerCase());
+        if (!cur) return null;
+        const curRawX = cur.rawX ?? cur.x;
+        const curRawY = cur.rawY ?? cur.y;
+        if (Math.hypot(target.rawX - curRawX, target.rawY - curRawY) <= 14) {
+          return null;
+        }
+        return {
+          target,
+          fileName: cur.fileName,
+          fromRaw: { x: curRawX, y: curRawY },
+          fromPos: { x: cur.x, y: cur.y },
+          toPos: toOverlayDip({ x: target.rawX, y: target.rawY })
+        };
+      })
+      .filter((m): m is NonNullable<typeof m> => m !== null);
+
+    if (pendingMoves.length === 0) {
+      sendToOverlay({
+        type: 'arrange-completed',
+        summaryText: 'Icons are already lined up neatly! ✨'
+      });
+      return { arrangedCount: 0, autoArrange: false };
+    }
+
+    // Order moves preferring empty destination slots first so icons slide cleanly without jostling
+    const occupied = icons.map((i) => ({
+      path: i.filePath.toLowerCase(),
+      x: i.rawX ?? i.x,
+      y: i.rawY ?? i.y
+    }));
+    const orderedMoves: typeof pendingMoves = [];
+    const remaining = [...pendingMoves];
+    while (remaining.length > 0) {
+      let pickIdx = remaining.findIndex((m) => {
+        const key = m.target.filePath.toLowerCase();
+        return !occupied.some(
+          (o) =>
+            o.path !== key &&
+            Math.hypot(o.x - m.target.rawX, o.y - m.target.rawY) < 42
+        );
+      });
+      if (pickIdx < 0) pickIdx = 0;
+      const [chosen] = remaining.splice(pickIdx, 1);
+      orderedMoves.push(chosen);
+      const occ = occupied.find((o) => o.path === chosen.target.filePath.toLowerCase());
+      if (occ) {
+        occ.x = chosen.target.rawX;
+        occ.y = chosen.target.rawY;
+      }
+    }
+
+    const posSession = await createDesktopPositionSession();
+    let positionedTotal = 0;
+    let isAutoArrange = false;
+
+    try {
+      for (let idx = 0; idx < orderedMoves.length; idx++) {
+        const move = orderedMoves[idx];
+        const stepId = `arr-${Date.now()}-${idx}`;
+        sendToOverlay({
+          type: 'arrange-step',
+          arrangeStep: {
+            stepId,
+            fileName: move.fileName,
+            filePath: move.target.filePath,
+            fromPos: move.fromPos,
+            toPos: move.toPos
+          }
+        });
+        await waitForOverlayArrival(stepId, 5200);
+
+        const stepRes = posSession
+          ? await posSession.position([move.target])
+          : await restoreWindowsDesktopIconPositions([move.target]);
+
+        if (stepRes.autoArrange) {
+          isAutoArrange = true;
+          break;
+        }
+        positionedTotal += stepRes.positioned;
+        await delay(80);
+      }
+
+      // Final 5ms settle pass so any swapped slots lock onto exact column coordinates
+      if (!isAutoArrange) {
+        const settleRes = posSession
+          ? await posSession.position(targets)
+          : await restoreWindowsDesktopIconPositions(targets);
+        isAutoArrange = settleRes.autoArrange;
+        positionedTotal = Math.max(positionedTotal, orderedMoves.length);
+      }
+    } finally {
+      posSession?.close();
+    }
 
     sendToOverlay({
       type: 'arrange-completed',
-      summaryText: res.autoArrange
+      summaryText: isAutoArrange
         ? 'Windows Auto-Arrange is already keeping them lined up! ✨'
-        : `Lined up ${res.positioned} icon${res.positioned === 1 ? '' : 's'} nice & neat! ✨`
+        : `Lined up ${positionedTotal} icon${positionedTotal === 1 ? '' : 's'} nice & neat! ✨`
     });
-    return { arrangedCount: res.positioned, autoArrange: res.autoArrange };
+    return { arrangedCount: isAutoArrange ? 0 : positionedTotal, autoArrange: isAutoArrange };
   });
 
   ipcMain.handle('sweepie:cancel-sweep', async () => {

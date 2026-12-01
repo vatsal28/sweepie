@@ -141,6 +141,14 @@ export interface CharacterManifest {
   sheets?: Partial<Record<CharacterState, SpriteSheetDef & { url?: string }>>;
 }
 
+export interface ArrangeStepPayload {
+  stepId: string;
+  fileName: string;
+  filePath: string;
+  fromPos: { x: number; y: number };
+  toPos: { x: number; y: number };
+}
+
 export interface OverlayCommand {
   type:
     | 'set-character'
@@ -149,6 +157,7 @@ export interface OverlayCommand {
     | 'start-sweep-step'
     | 'action-completed'
     | 'sweep-finished'
+    | 'arrange-step'
     | 'arrange-completed'
     | 'dismiss-arrange-prompt'
     | 'reset-idle'
@@ -159,6 +168,7 @@ export interface OverlayCommand {
   settings?: SweepSettings;
   sandboxIcons?: DesktopIconPoint[];
   action?: SweepAction;
+  arrangeStep?: ArrangeStepPayload;
   stepIndex?: number;
   totalSteps?: number;
   success?: boolean;
