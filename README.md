@@ -5,7 +5,7 @@
 ## Features
 
 - **Real Desktop Icon Tracking (Zero-Injection — Windows & macOS):** Uses official **Windows Shell COM (`IShellWindows` + `IFolderView`)** on Windows and **Finder Scripting Bridge (JXA)** on macOS so your companion walks/flies directly to each actual desktop icon and lines up icons into neat columns (with graceful fallback when Stacks/Sort By are enabled or in Sandbox mode).
-- **Pluggable Character Companions:** Ships with 7 audited 32-bit pixel-art companions (**Harry Potter**, **Mochi**, **Neko**, **Dexter**, **Elliot**, **Byte**, **Clippy**), 2 Classic Vector rigs, plus custom PNG sprite-sheet packs stored in `~/.sweepie/characters/`.
+- **Pluggable Character Companions:** Ships with 7 audited 32-bit pixel-art companions (**Harry Potter**, **Mochi**, **Neko**, **Dexter**, **Elliot**, **Byte**, **Clippy**), plus custom PNG sprite-sheet packs stored in `~/.sweepie/characters/`.
   - **Harry Potter Special Animations:** Idles with a fluttering Golden Snitch, *Lumos* glow, and levitating Hogwarts spellbook; rides his **Nimbus 2000** while sweeping & sorting; and shoots glowing **wand spark projectiles** (*Wingardium Leviosa*) to levitate individual folders into neat columns!
 - **Lively Idle & Live Auto-Sort Behaviors:** Short back-and-forth stroll around your draggable home spot, Cozy Auto-Nap (`sleep` + `zZz`), Mini Pixel Dust-Bunny Hunt, **Live Auto-Sort for Newly Downloaded / Dropped Files** (waits for browser downloads `.crdownload`/`.download`/`.part` to finish, then animates your companion to sort them live!), Curious Cursor Peek, 3-Pet Celebrate Combo, and **🌙 Quiet Mode**.
 - **Smart & Safe Organizing + True Full 1-Click Undo:**

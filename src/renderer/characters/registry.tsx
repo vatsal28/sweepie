@@ -1,7 +1,5 @@
 import React from 'react';
 import type { CharacterManifest, CharacterState } from '../../core/types';
-import { MochiRig } from './mochi/MochiRig';
-import { NekoRig } from './neko/NekoRig';
 import { SpriteSheetRenderer } from './SpriteSheetRenderer';
 import type { CharacterActivity } from './types';
 
@@ -356,30 +354,6 @@ export const HARRY_MANIFEST: CharacterManifest = {
   }
 };
 
-export const MOCHI_VECTOR_MANIFEST: CharacterManifest = {
-  id: 'mochi-vector',
-  name: 'Mochi Classic',
-  tagline: 'Smooth vector SVG pastel Roomba with spinning side-brushes',
-  author: 'Sweepie Vector',
-  kind: 'svg-rig',
-  width: 116,
-  height: 116,
-  accentColor: '#f472b6',
-  speechLines: MOCHI_MANIFEST.speechLines
-};
-
-export const NEKO_VECTOR_MANIFEST: CharacterManifest = {
-  id: 'neko-vector',
-  name: 'Neko Classic',
-  tagline: 'Smooth vector SVG chibi cat with feather duster',
-  author: 'Sweepie Vector',
-  kind: 'svg-rig',
-  width: 120,
-  height: 120,
-  accentColor: '#fb923c',
-  speechLines: NEKO_MANIFEST.speechLines
-};
-
 export const BUILTIN_CHARACTERS: CharacterManifest[] = [
   HARRY_MANIFEST,
   MOCHI_MANIFEST,
@@ -387,9 +361,7 @@ export const BUILTIN_CHARACTERS: CharacterManifest[] = [
   DEXTER_MANIFEST,
   ELLIOT_MANIFEST,
   BYTE_MANIFEST,
-  CLIPPY_MANIFEST,
-  MOCHI_VECTOR_MANIFEST,
-  NEKO_VECTOR_MANIFEST
+  CLIPPY_MANIFEST
 ];
 
 export function pickSpeechLine(
@@ -415,22 +387,15 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
   state,
   facing = 'right',
   size,
-  isHovered = false,
   activity = 'normal'
 }) => {
-  if (manifest.kind === 'spritesheet') {
-    return (
-      <SpriteSheetRenderer
-        manifest={manifest}
-        state={state}
-        facing={facing}
-        size={size}
-        activity={activity}
-      />
-    );
-  }
-  if (manifest.id === 'neko-vector' || manifest.id === 'neko') {
-    return <NekoRig state={state} facing={facing} size={size} isHovered={isHovered} />;
-  }
-  return <MochiRig state={state} facing={facing} size={size} isHovered={isHovered} />;
+  return (
+    <SpriteSheetRenderer
+      manifest={manifest}
+      state={state}
+      facing={facing}
+      size={size}
+      activity={activity}
+    />
+  );
 };
