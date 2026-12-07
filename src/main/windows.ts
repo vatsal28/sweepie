@@ -114,9 +114,9 @@ export function createPanelWindow(
     height,
     minWidth: 460,
     minHeight: 560,
-    title: 'Sweepie — Cute Desktop Organizer',
+    title: 'Sweepie',
     autoHideMenuBar: true,
-    backgroundColor: '#fff9f5',
+    backgroundColor: '#f6f6f7',
     show: false,
     webPreferences: {
       preload: getPreloadPath(),

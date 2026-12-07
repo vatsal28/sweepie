@@ -86,51 +86,51 @@ export interface TrayCallbacks {
 
 export function createAppTray(callbacks: TrayCallbacks): Tray {
   const tray = new Tray(buildKawaiiTrayIcon());
-  tray.setToolTip('Sweepie — Cute Desktop Organizer');
+  tray.setToolTip('Sweepie');
 
   const menu = Menu.buildFromTemplate([
-    { label: '🧹 Quick Sweep Desktop', click: callbacks.onQuickSweep },
-    { label: '↩️ Full Undo Last Sweep', click: callbacks.onUndoLastSweep },
+    { label: 'Quick Sweep Desktop', click: callbacks.onQuickSweep },
+    { label: 'Undo Last Sweep', click: callbacks.onUndoLastSweep },
     { type: 'separator' },
-    { label: '⚙️ Open Sweepie Dashboard', click: callbacks.onOpenPanel },
-    { label: 'Summon Companion ✨', click: callbacks.onSummon },
-    { label: 'Spawn Dust Bunny 🐰', click: callbacks.onSpawnDustBunny },
-    { label: 'Toggle Quiet / Nap Mode 🌙', click: callbacks.onToggleQuietMode },
+    { label: 'Open Dashboard', click: callbacks.onOpenPanel },
+    { label: 'Summon Companion', click: callbacks.onSummon },
+    { label: 'Spawn Dust Bunny', click: callbacks.onSpawnDustBunny },
+    { label: 'Toggle Quiet Mode', click: callbacks.onToggleQuietMode },
     { type: 'separator' },
     {
       label: 'Switch Companion',
       submenu: [
         {
-          label: 'Harry Potter (Gryffindor Wizard ⚡)',
+          label: 'Harry Potter',
           click: () => callbacks.onSwitchCharacter('harry')
         },
         {
-          label: 'Mochi (Kawaii Roomba)',
+          label: 'Mochi',
           click: () => callbacks.onSwitchCharacter('mochi')
         },
         {
-          label: 'Neko (Tidy Cat + Duster)',
+          label: 'Neko',
           click: () => callbacks.onSwitchCharacter('neko')
         },
         {
-          label: 'Dexter (Forensic Neat-Freak)',
+          label: 'Dexter',
           click: () => callbacks.onSwitchCharacter('dexter')
         },
         {
-          label: 'Elliot (Mr. Robot Hacker)',
+          label: 'Elliot',
           click: () => callbacks.onSwitchCharacter('elliot')
         },
         {
-          label: 'Byte (Astro / WALL-E Droid)',
+          label: 'Byte',
           click: () => callbacks.onSwitchCharacter('byte')
         },
         {
-          label: 'Clippy (Redeemed Paperclip)',
+          label: 'Clippy',
           click: () => callbacks.onSwitchCharacter('clippy')
         }
       ]
     },
-    { label: 'Reset Mock Sandbox Desktop', click: callbacks.onResetSandbox },
+    { label: 'Reset Practice Desktop', click: callbacks.onResetSandbox },
     { type: 'separator' },
     { label: 'Quit Sweepie', click: callbacks.onQuit }
   ]);

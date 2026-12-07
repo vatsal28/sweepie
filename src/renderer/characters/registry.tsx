@@ -59,7 +59,7 @@ import clippySleep from '../assets/characters/clippy/sleep.png';
 export const MOCHI_MANIFEST: CharacterManifest = {
   id: 'mochi',
   name: 'Mochi',
-  tagline: 'Kawaii pastel pixel companion always ready to roll and lend a hand',
+  tagline: 'Pastel Roomba companion ready to glide across your desktop',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -87,7 +87,7 @@ export const MOCHI_MANIFEST: CharacterManifest = {
 export const NEKO_MANIFEST: CharacterManifest = {
   id: 'neko',
   name: 'Neko',
-  tagline: 'Cozy 32-bit pixel tabby buddy who loves naps, pets, and helping out',
+  tagline: 'Tabby cat with a feather duster who loves naps and tidy desks',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -304,7 +304,7 @@ export const HARRY_MANIFEST: CharacterManifest = {
   id: 'harry',
   name: 'Harry Potter',
   tagline:
-    '32-bit Gryffindor wizard who flies his Nimbus 2000 to sweep clutter & casts wand spells to line up folders',
+    'Gryffindor wizard who flies his Nimbus 2000 to sweep files and casts spells to align icons',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,

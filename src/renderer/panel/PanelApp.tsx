@@ -1,20 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
+  CheckCircle2,
   CheckSquare,
+  CircleStop,
   Copy,
+  Crosshair,
   FolderOpen,
   History,
+  LayoutGrid,
   Play,
   Plus,
   RefreshCw,
   RotateCcw,
   Settings as SettingsIcon,
-  ShieldCheck,
   Sparkles,
   Square,
-  CircleStop,
   Trash2,
-  Wand2,
+  Users,
+  Wind,
   X
 } from 'lucide-react';
 import type {
@@ -216,8 +220,8 @@ export const PanelApp: React.FC = () => {
     if (patch.mode !== undefined) {
       notify(
         patch.mode === 'sandbox'
-          ? 'Switched to Safe Mock Sandbox Mode ✨'
-          : `Switched to Real ${osDesktopLabel} Mode`
+          ? 'Switched to Practice Desktop'
+          : `Switched to ${osDesktopLabel}`
       );
       void runScan();
     } else if (
@@ -237,11 +241,11 @@ export const PanelApp: React.FC = () => {
     const namePrefixes = parsePrefixesInput(newRulePrefixes);
 
     if (!category) {
-      notify('Enter a folder name for the new rule!');
+      notify('Enter a folder name for the rule.');
       return;
     }
     if (extensions.length === 0 && namePrefixes.length === 0) {
-      notify('Add at least one extension (like .arw, .psd) or filename prefix!');
+      notify('Add at least one extension or filename prefix.');
       return;
     }
 
@@ -274,11 +278,7 @@ export const PanelApp: React.FC = () => {
     setNewRuleFolder('');
     setNewRuleExts('');
     setNewRulePrefixes('');
-    notify(
-      existingIdx >= 0
-        ? `Updated "${category}" sorting rule! ✨`
-        : `Added sorting rule for "${category}"! ✨`
-    );
+    notify(existingIdx >= 0 ? `Updated "${category}" rule` : `Added "${category}" rule`);
   };
 
   const handleDeleteSortRule = async (category: string) => {
@@ -294,7 +294,7 @@ export const PanelApp: React.FC = () => {
       moveUnsureToReview: true,
       reviewFolderName: 'For Review'
     });
-    notify('Restored default sorting rules & "For Review" folder ✨');
+    notify('Restored default sorting rules');
   };
 
   const toggleAction = (id: string) => {
@@ -323,13 +323,13 @@ export const PanelApp: React.FC = () => {
       if (res.autoArrange) {
         notify(
           isMac
-            ? 'Finder Sort By is already turned on and organizing icons! ✨'
-            : 'Windows Auto-Arrange is already turned on and organizing icons! ✨'
+            ? 'Finder Sort By is already arranging desktop icons.'
+            : 'Windows Auto-Arrange is already arranging desktop icons.'
         );
       } else if (res.arrangedCount > 0) {
-        notify(`Arranged ${res.arrangedCount} desktop icon(s) into neat columns! ✨`);
+        notify(`Arranged ${res.arrangedCount} desktop icon${res.arrangedCount === 1 ? '' : 's'}.`);
       } else {
-        notify('No desktop icons needed rearranging.');
+        notify('Desktop icons are already aligned.');
       }
     } finally {
       setArranging(false);
@@ -339,7 +339,7 @@ export const PanelApp: React.FC = () => {
   const handleStartSweep = async () => {
     if (!plan) return;
     if (selectedTotal === 0) {
-      notify('Select at least one item to sweep!');
+      notify('Select at least one item to sweep.');
       return;
     }
     setShowArrangeBanner(false);
@@ -347,7 +347,7 @@ export const PanelApp: React.FC = () => {
     try {
       const session = await window.sweepie.executeSweep(plan.actions);
       const ok = session.records.filter((r) => r.status !== 'failed').length;
-      notify(`Tidy complete! Cleaned ${ok} item${ok === 1 ? '' : 's'} ✨`);
+      notify(`Swept ${ok} item${ok === 1 ? '' : 's'}.`);
     } catch (err) {
       notify(`Sweep paused: ${(err as Error).message}`);
       setSweeping(false);
@@ -356,7 +356,7 @@ export const PanelApp: React.FC = () => {
 
   const handleResetSandbox = async () => {
     await window.sweepie.resetSandbox();
-    notify('Mock Desktop refilled with fresh sample clutter! ✨');
+    notify('Practice Desktop reset.');
     await runScan();
   };
 
@@ -365,15 +365,15 @@ export const PanelApp: React.FC = () => {
     try {
       const res: UndoResult = await window.sweepie.undoSession(sessionId);
       const parts: string[] = [];
-      if (res.restoredCount > 0) parts.push(`Restored ${res.restoredCount} moved`);
+      if (res.restoredCount > 0) parts.push(`${res.restoredCount} moved`);
       if (res.restoredTrashCount > 0)
-        parts.push(`recovered ${res.restoredTrashCount} from ${trashName}`);
+        parts.push(`${res.restoredTrashCount} from ${trashName}`);
       if (res.restoredIconPosCount > 0)
-        parts.push(`snapped ${res.restoredIconPosCount} icon spot(s) back`);
+        parts.push(`${res.restoredIconPosCount} icon positions`);
       if (res.trashedNoteCount > 0)
-        parts.push(`${res.trashedNoteCount} item(s) no longer in ${trashName}`);
-      if (res.errors.length > 0) parts.push(`(${res.errors.length} note(s))`);
-      notify((parts.join(' • ') || 'Full Undo completed') + ' ✨');
+        parts.push(`${res.trashedNoteCount} missing from ${trashName}`);
+      if (res.errors.length > 0) parts.push(`${res.errors.length} error(s)`);
+      notify(parts.length > 0 ? `Restored ${parts.join(', ')}.` : 'Undo complete.');
       await refreshHistory();
       await runScan();
     } finally {
@@ -386,13 +386,13 @@ export const PanelApp: React.FC = () => {
     setCustomChars(packs);
     notify(
       packs.length > 0
-        ? `Loaded ${packs.length} custom character pack(s)!`
-        : 'No custom packs found yet in ~/.sweepie/characters'
+        ? `Loaded ${packs.length} custom character${packs.length === 1 ? '' : 's'}.`
+        : 'No custom characters found in ~/.sweepie/characters.'
     );
   };
 
   if (!settings) {
-    return <div className="panel-loading">Waking up Sweepie... ✨</div>;
+    return <div className="panel-loading">Loading Sweepie...</div>;
   }
 
   const duplicates = plan?.actions.filter((a) => a.kind === 'duplicate') ?? [];
@@ -412,90 +412,93 @@ export const PanelApp: React.FC = () => {
   }, [plan, settings]);
 
   return (
-    <div className="panel-shell">
-      {/* Cozy Header */}
+    <div
+      className="panel-shell"
+      style={{ '--accent': activeManifest.accentColor } as React.CSSProperties}
+    >
       <header className="panel-header">
         <div className="brand-row">
-          <div className="brand-avatar" onClick={() => window.sweepie.summonCompanion()}>
+          <div
+            className="brand-avatar"
+            onClick={() => window.sweepie.summonCompanion()}
+            title="Summon companion"
+          >
             <CharacterAvatar
               manifest={activeManifest}
               state={sweeping ? 'sweep' : 'idle'}
-              size={52}
+              size={44}
             />
           </div>
           <div className="brand-copy">
             <h1>Sweepie</h1>
-            <p>
-              With <strong>{activeManifest.name}</strong> • Safe {trashName} &amp; 1-Click Undo
-            </p>
+            <p>{activeManifest.name}</p>
           </div>
           <div className="header-quick-btns">
             <button
               type="button"
               className="icon-pill-btn"
               onClick={() => window.sweepie.spawnDustBunny()}
-              title="Spawn a pixel dust bunny for your companion to chase & sweep!"
+              title="Spawn a dust bunny for your companion to chase"
             >
-              🐰 Bunny
+              <Wind size={13} />
+              Dust Bunny
             </button>
             <button
               type="button"
               className="icon-pill-btn"
               onClick={() => window.sweepie.summonCompanion()}
-              title="Call companion to center of screen"
+              title="Bring companion to center of screen"
             >
-              <Wand2 size={14} />
+              <Crosshair size={13} />
               Summon
             </button>
           </div>
         </div>
 
-        {/* Sandbox vs Real Desktop Mode Switch */}
         <div className="mode-bar">
           <div className="mode-toggle" role="group" aria-label="Target Desktop Mode">
             <button
               type="button"
-              className={settings.mode === 'sandbox' ? 'active sandbox' : ''}
+              className={settings.mode === 'sandbox' ? 'active' : ''}
               onClick={() => void updateSettings({ mode: 'sandbox' })}
               disabled={sweeping}
             >
-              🧪 Mock Sandbox
+              Practice
             </button>
             <button
               type="button"
-              className={settings.mode === 'real' ? 'active real' : ''}
+              className={settings.mode === 'real' ? 'active' : ''}
               onClick={() => void updateSettings({ mode: 'real' })}
               disabled={sweeping}
             >
-              🖥️ Real Desktop
+              Desktop
             </button>
           </div>
           <button
             type="button"
             className="ghost-link-btn"
             onClick={() => void window.sweepie.openRootFolder()}
-            title="Open target folder in Explorer"
+            title={isMac ? 'Open folder in Finder' : 'Open folder in Explorer'}
           >
             <FolderOpen size={14} /> Open Folder
           </button>
         </div>
       </header>
 
-      {/* Navigation Tabs */}
       <nav className="panel-tabs">
         <button
           type="button"
           className={tab === 'tidy' ? 'active' : ''}
           onClick={() => setTab('tidy')}
         >
-          <Sparkles size={15} /> Tidy
+          <Sparkles size={14} /> Tidy
         </button>
         <button
           type="button"
           className={tab === 'characters' ? 'active' : ''}
           onClick={() => setTab('characters')}
         >
-          🐾 Characters
+          <Users size={14} /> Companions
         </button>
         <button
           type="button"
@@ -505,26 +508,24 @@ export const PanelApp: React.FC = () => {
             void refreshHistory();
           }}
         >
-          <History size={15} /> Undo
+          <History size={14} /> Undo
         </button>
         <button
           type="button"
           className={tab === 'settings' ? 'active' : ''}
           onClick={() => setTab('settings')}
         >
-          <SettingsIcon size={15} /> Settings
+          <SettingsIcon size={14} /> Settings
         </button>
       </nav>
 
-      {/* Toast Notification */}
       {toast && <div className="toast-banner">{toast}</div>}
 
-      {/* Main Content */}
       <main className="panel-content">
         {tab === 'tidy' && (
           <div className="tidy-view">
-            {/* Scan Summary Strip */}
-            <div className="summary-card">
+            {/* Flat Scan Summary Strip */}
+            <div className="summary-strip">
               <div className="summary-metrics">
                 <div className="metric">
                   <span className="metric-num">{duplicates.length}</span>
@@ -536,7 +537,7 @@ export const PanelApp: React.FC = () => {
                 </div>
                 <div className="metric">
                   <span className="metric-num">{trashSuggestions.length}</span>
-                  <span className="metric-label">Trash Ideas</span>
+                  <span className="metric-label">Review</span>
                 </div>
                 <div className="metric">
                   <span className="metric-num">
@@ -553,17 +554,18 @@ export const PanelApp: React.FC = () => {
                   onClick={() => void runScan()}
                   disabled={scanning || sweeping}
                 >
-                  <RefreshCw size={14} className={scanning ? 'spin' : ''} />
-                  {scanning ? 'Scanning...' : 'Rescan'}
+                  <RefreshCw size={13} className={scanning ? 'spin' : ''} />
+                  {scanning ? 'Scanning' : 'Rescan'}
                 </button>
                 <button
                   type="button"
                   className="secondary-btn"
                   onClick={() => void handleArrangeIcons()}
                   disabled={sweeping || arranging}
-                  title="Arrange desktop folders, shortcuts & files into neat columns"
+                  title="Arrange desktop folders, shortcuts, and files into columns"
                 >
-                  📐 {arranging ? 'Arranging...' : 'Arrange Icons'}
+                  <LayoutGrid size={13} />
+                  {arranging ? 'Arranging' : 'Arrange Icons'}
                 </button>
                 {settings.mode === 'sandbox' && (
                   <button
@@ -572,41 +574,37 @@ export const PanelApp: React.FC = () => {
                     onClick={() => void handleResetSandbox()}
                     disabled={sweeping}
                   >
-                    🧪 Refill Clutter
+                    <RotateCcw size={13} /> Reset Demo
                   </button>
                 )}
               </div>
 
-              {plan && (
-                <div className="tracking-note">
-                  <ShieldCheck size={14} />
-                  {plan.isSandbox
-                    ? 'Sandbox Mode: watch mock icons sweep right off your screen!'
-                    : plan.usedRealIconCoords
-                      ? `Real ${isMac ? 'macOS' : 'Windows'} icon positions detected — companion will walk directly to each icon!`
-                      : `Real Desktop Mode: ${trashName} & Undo protected (using smooth roam waypoints).`}
+              {plan && !plan.isSandbox && !plan.usedRealIconCoords && (
+                <div className="tracking-warning">
+                  <AlertCircle size={14} />
+                  <span>
+                    {isMac
+                      ? 'Finder icon coordinates unavailable. Enable Automation in System Settings to arrange real icons.'
+                      : 'Desktop icon coordinates unavailable. Sorting still works normally.'}
+                  </span>
                 </div>
               )}
             </div>
 
-            {/* Post-Sweep Yes/No Arrange Prompt Banner */}
             {showArrangeBanner && !sweeping && (
               <div className="arrange-banner-card">
                 <div className="arrange-banner-copy">
-                  <strong>✨ Want {activeManifest.name} to line up your icons neatly?</strong>
-                  <span>
-                    Groups your folders, shortcuts, and remaining files into clean columns (still
-                    100% reversible via Full Undo!).
-                  </span>
+                  <strong>Arrange remaining icons into columns?</strong>
+                  <span>Groups folders, apps, and files neatly. Reversible with Undo.</span>
                 </div>
                 <div className="arrange-banner-btns">
                   <button
                     type="button"
-                    className="primary-btn"
+                    className="primary-btn compact-btn"
                     disabled={arranging}
                     onClick={() => void handleArrangeIcons()}
                   >
-                    {arranging ? 'Arranging...' : '✨ Yes, Arrange Icons'}
+                    {arranging ? 'Arranging...' : 'Arrange Icons'}
                   </button>
                   <button
                     type="button"
@@ -617,22 +615,21 @@ export const PanelApp: React.FC = () => {
                       window.sweepie.dismissArrangePrompt();
                     }}
                   >
-                    No thanks
+                    Skip
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Live Sweep Progress Bar */}
             {sweeping && progress && (
               <div className="progress-card">
                 <div className="progress-top">
                   <span>
                     {activeManifest.name} is{' '}
-                    {progress.phase === 'sweeping' ? 'sweeping' : 'walking to'}{' '}
+                    {progress.phase === 'sweeping' ? 'sweeping' : 'moving to'}{' '}
                     <strong>{progress.action?.fileName ?? '...'}</strong>
                   </span>
-                  <span>
+                  <span className="progress-count">
                     {Math.min(progress.currentIndex + 1, progress.total)} / {progress.total}
                   </span>
                 </div>
@@ -649,40 +646,34 @@ export const PanelApp: React.FC = () => {
                   className="stop-btn"
                   onClick={() => void window.sweepie.cancelSweep()}
                 >
-                  <CircleStop size={14} /> Stop Sweeping
+                  <CircleStop size={13} /> Stop
                 </button>
               </div>
             )}
 
-            {/* Empty / Spotless State */}
             {plan && plan.actions.length === 0 && (
-              <div className="spotless-card">
-                <div className="spotless-emoji">✨</div>
-                <h3>Your desktop is already spotless!</h3>
-                <p>
-                  No duplicates, unsorted clutter, or stale trash candidates found in{' '}
-                  <code>{plan.rootDir}</code>.
-                </p>
+              <div className="empty-state">
+                <CheckCircle2 size={28} className="empty-icon" />
+                <h3>Desktop is clean</h3>
+                <p>No duplicates or unsorted files in <code>{plan.rootDir}</code>.</p>
                 {settings.mode === 'sandbox' && (
                   <button
                     type="button"
-                    className="primary-btn"
+                    className="secondary-btn"
                     onClick={() => void handleResetSandbox()}
                   >
-                    Refill Mock Clutter to Demo Again
+                    <RotateCcw size={13} /> Reset Demo Files
                   </button>
                 )}
               </div>
             )}
 
-            {/* Action Groups */}
             {duplicates.length > 0 && (
               <ActionSection
-                title="Exact Duplicates"
+                title="Duplicates"
                 badge={trashName}
-                icon={<Copy size={15} />}
+                icon={<Copy size={14} />}
                 actions={duplicates}
-                accent="pink"
                 onToggle={toggleAction}
                 onSelectAll={(v) => setGroupSelection('duplicate', v)}
               />
@@ -690,11 +681,10 @@ export const PanelApp: React.FC = () => {
 
             {sortItems.length > 0 && (
               <ActionSection
-                title="Smart Folder Sorting"
-                badge="Tidy Move"
-                icon={<FolderOpen size={15} />}
+                title="Sort into Folders"
+                badge="Move"
+                icon={<FolderOpen size={14} />}
                 actions={sortItems}
-                accent="mint"
                 onToggle={toggleAction}
                 onSelectAll={(v) => setGroupSelection('sort', v)}
               />
@@ -702,15 +692,15 @@ export const PanelApp: React.FC = () => {
 
             {trashSuggestions.length > 0 && (
               <ActionSection
-                title="Trash Suggestions (Review First)"
+                title="Trash Suggestions"
                 badge={
                   settings.sortUncheckedTrashSuggestions
-                    ? `Optional ${trashName} • Unchecked still sorts`
-                    : `Optional • ${trashName}`
+                    ? 'Unchecked sorts into folders'
+                    : `Optional ${trashName}`
                 }
-                icon={<Trash2 size={15} />}
+                icon={<Trash2 size={14} />}
                 actions={trashSuggestions}
-                accent="amber"
+                sortUncheckedFallback={settings.sortUncheckedTrashSuggestions}
                 onToggle={toggleAction}
                 onSelectAll={(v) => setGroupSelection('trash-suggestion', v)}
               />
@@ -721,7 +711,7 @@ export const PanelApp: React.FC = () => {
         {tab === 'characters' && (
           <div className="characters-view">
             <div className="preview-state-bar">
-              <span>Preview animation:</span>
+              <span>Preview:</span>
               {(['idle', 'walk', 'sweep', 'celebrate', 'sleep'] as CharacterState[]).map(
                 (st) => (
                   <button
@@ -744,9 +734,9 @@ export const PanelApp: React.FC = () => {
                   setPreviewActivity('broom');
                   setPreviewState('walk');
                 }}
-                title="Preview Harry Potter flying his Nimbus 2000"
+                title="Preview Nimbus 2000 flight"
               >
-                🧹 nimbus
+                Nimbus
               </button>
               <button
                 type="button"
@@ -755,9 +745,9 @@ export const PanelApp: React.FC = () => {
                   setPreviewActivity('cast');
                   setPreviewState('sweep');
                 }}
-                title="Preview Harry Potter casting wand spells"
+                title="Preview wand casting"
               >
-                🪄 spell
+                Spell
               </button>
             </div>
 
@@ -768,6 +758,11 @@ export const PanelApp: React.FC = () => {
                   <div
                     key={char.id}
                     className={`character-card ${isActive ? 'selected' : ''}`}
+                    style={
+                      isActive
+                        ? ({ '--card-accent': char.accentColor } as React.CSSProperties)
+                        : undefined
+                    }
                     onClick={() => void updateSettings({ activeCharacterId: char.id })}
                   >
                     <div className="character-stage">
@@ -775,34 +770,26 @@ export const PanelApp: React.FC = () => {
                         manifest={char}
                         state={previewState}
                         activity={char.id === 'harry' ? previewActivity : 'normal'}
-                        size={104}
+                        size={96}
                       />
                     </div>
                     <div className="character-meta">
                       <div className="character-title-row">
                         <h3>{char.name}</h3>
-                        {isActive && <span className="active-chip">Active</span>}
+                        {isActive && <span className="active-dot" aria-label="Selected" />}
                       </div>
                       <p>{char.tagline}</p>
-                      <span className="character-author">
-                        {char.kind === 'svg-rig'
-                          ? 'Built-in Vector Rig'
-                          : char.pixelated
-                            ? '32-Bit Pixel Sprite Pack'
-                            : 'Custom Sprite Pack'}{' '}
-                        • {char.author}
-                      </span>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            <div className="custom-packs-box">
-              <h4>🎨 Add Your Own Character Pack</h4>
-              <p>
-                Drop a folder with <code>manifest.json</code> and PNG sprite strips into your
-                Sweepie characters directory to create your own open-source companion!
+            <div className="settings-section custom-packs-section">
+              <h4>Custom Companions</h4>
+              <p className="section-note">
+                Add a folder containing <code>manifest.json</code> and PNG strips in{' '}
+                <code>~/.sweepie/characters</code>.
               </p>
               <div className="custom-pack-btns">
                 <button
@@ -810,14 +797,14 @@ export const PanelApp: React.FC = () => {
                   className="secondary-btn"
                   onClick={() => void window.sweepie.openCharactersFolder()}
                 >
-                  <FolderOpen size={14} /> Open Characters Folder
+                  <FolderOpen size={13} /> Open Folder
                 </button>
                 <button
                   type="button"
                   className="secondary-btn"
                   onClick={() => void reloadCustomPacks()}
                 >
-                  <RefreshCw size={14} /> Reload Packs
+                  <RefreshCw size={13} /> Reload
                 </button>
               </div>
             </div>
@@ -827,23 +814,21 @@ export const PanelApp: React.FC = () => {
         {tab === 'history' && (
           <div className="history-view">
             <div className="history-top-bar">
-              <p>
-                Full 1-Click Undo restores moved files, recovers {trashName} items, and snaps
-                real Desktop icons back to their original spots!
-              </p>
+              <span>Restore moved files, {trashName} items, and icon positions.</span>
               <button
                 type="button"
                 className="secondary-btn"
                 onClick={() => void window.sweepie.openRecycleBin()}
               >
-                <Trash2 size={14} /> Open {trashName}
+                <Trash2 size={13} /> Open {trashName}
               </button>
             </div>
 
             {history.length === 0 ? (
-              <div className="spotless-card">
-                <h3>No sweep history yet</h3>
-                <p>Run your first sweep and your 1-click Undo journal will appear here.</p>
+              <div className="empty-state">
+                <History size={26} className="empty-icon" />
+                <h3>No sweep history</h3>
+                <p>Completed sweeps appear here so you can undo them anytime.</p>
               </div>
             ) : (
               <div className="history-list">
@@ -851,17 +836,15 @@ export const PanelApp: React.FC = () => {
                   const moved = s.records.filter((r) => r.status === 'moved').length;
                   const trashed = s.records.filter((r) => r.status === 'trashed').length;
                   return (
-                    <div key={s.sessionId} className="history-card">
-                      <div>
+                    <div key={s.sessionId} className="history-row">
+                      <div className="history-meta">
                         <div className="history-title">
                           <span>{new Date(s.executedAt).toLocaleString()}</span>
-                          <span className={`mode-pill ${s.isSandbox ? 'sandbox' : 'real'}`}>
-                            {s.isSandbox ? 'Sandbox' : 'Real Desktop'}
-                          </span>
+                          {s.isSandbox && <span className="mode-tag">Practice</span>}
                         </div>
                         <div className="history-stats">
-                          {moved} moved • {trashed} sent to {trashName}
-                          {s.undoneAt ? ' • Undone ✓' : ''}
+                          {moved} moved, {trashed} in {trashName}
+                          {s.undoneAt ? ' — Undone' : ''}
                         </div>
                       </div>
                       <button
@@ -875,14 +858,14 @@ export const PanelApp: React.FC = () => {
                         onClick={() => void handleUndo(s.sessionId)}
                       >
                         <RotateCcw
-                          size={14}
+                          size={13}
                           className={undoingId === s.sessionId ? 'spin' : ''}
                         />
                         {s.undoneAt
                           ? 'Undone'
                           : undoingId === s.sessionId
-                            ? 'Restoring...'
-                            : 'Full Undo'}
+                            ? 'Restoring'
+                            : 'Undo'}
                       </button>
                     </div>
                   );
@@ -894,58 +877,24 @@ export const PanelApp: React.FC = () => {
 
         {tab === 'settings' && (
           <div className="settings-view">
-            <div className="settings-group">
-              <h4>Companion-First Startup &amp; Quick Sweep</h4>
-              <label className="toggle-row">
-                <span>Launch directly to companion only (hide Dashboard until needed)</span>
-                <input
-                  type="checkbox"
-                  checked={settings.startHiddenToCompanion}
-                  onChange={(e) =>
-                    void updateSettings({ startHiddenToCompanion: e.target.checked })
-                  }
-                />
-              </label>
-              <label className="toggle-row">
-                <span>Instant Quick Sweep (skip inline Go / Review bubble on click)</span>
-                <input
-                  type="checkbox"
-                  checked={settings.instantQuickSweep}
-                  onChange={(e) =>
-                    void updateSettings({ instantQuickSweep: e.target.checked })
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="settings-group">
-              <div className="settings-group-header">
-                <h4>📁 Sorting Rules &amp; &ldquo;For Review&rdquo; Folder</h4>
+            <section className="settings-section">
+              <div className="settings-section-header">
+                <h4>Sorting Rules</h4>
                 <button
                   type="button"
                   className="text-btn"
                   onClick={() => void handleResetDefaultRules()}
                 >
-                  Reset Defaults
+                  Reset defaults
                 </button>
               </div>
               <label className="toggle-row">
-                <span>Move unsure / unknown files into a review folder</span>
+                <span>Move unmatched files into a review folder</span>
                 <input
                   type="checkbox"
                   checked={settings.moveUnsureToReview}
                   onChange={(e) =>
                     void updateSettings({ moveUnsureToReview: e.target.checked })
-                  }
-                />
-              </label>
-              <label className="toggle-row">
-                <span>Sort unchecked Trash Suggestions (large videos, old installers) into folders</span>
-                <input
-                  type="checkbox"
-                  checked={settings.sortUncheckedTrashSuggestions}
-                  onChange={(e) =>
-                    void updateSettings({ sortUncheckedTrashSuggestions: e.target.checked })
                   }
                 />
               </label>
@@ -962,18 +911,28 @@ export const PanelApp: React.FC = () => {
                   />
                 </label>
               )}
+              <label className="toggle-row">
+                <span>Sort unchecked Trash Suggestions into folders</span>
+                <input
+                  type="checkbox"
+                  checked={settings.sortUncheckedTrashSuggestions}
+                  onChange={(e) =>
+                    void updateSettings({ sortUncheckedTrashSuggestions: e.target.checked })
+                  }
+                />
+              </label>
 
               <div className="rules-list">
                 {settings.customRules.map((rule) => (
                   <div key={rule.category} className="rule-row">
                     <div className="rule-info">
-                      <span className="rule-folder-chip">📁 {rule.category}</span>
+                      <span className="rule-folder-chip">{rule.category}</span>
                       <span className="rule-meta">
                         {rule.extensions.length > 0
                           ? rule.extensions.join(', ')
                           : 'Any extension'}
                         {rule.namePrefixes && rule.namePrefixes.length > 0
-                          ? ` • starts with: ${rule.namePrefixes.join(', ')}`
+                          ? ` — prefix: ${rule.namePrefixes.join(', ')}`
                           : ''}
                       </span>
                     </div>
@@ -981,7 +940,8 @@ export const PanelApp: React.FC = () => {
                       type="button"
                       className="rule-delete-btn"
                       onClick={() => void handleDeleteSortRule(rule.category)}
-                      title={`Remove ${rule.category} rule`}
+                      title={`Remove ${rule.category}`}
+                      aria-label={`Remove ${rule.category}`}
                     >
                       <X size={13} />
                     </button>
@@ -1007,91 +967,21 @@ export const PanelApp: React.FC = () => {
                 <div className="add-rule-bottom">
                   <input
                     type="text"
-                    placeholder="Optional name prefixes (e.g. invoice, receipt)"
+                    placeholder="Optional prefixes (e.g. invoice, receipt)"
                     value={newRulePrefixes}
                     onChange={(e) => setNewRulePrefixes(e.target.value)}
                   />
                   <button type="submit" className="secondary-btn add-rule-btn">
-                    <Plus size={14} /> Add Rule
+                    <Plus size={13} /> Add Rule
                   </button>
                 </div>
               </form>
-            </div>
+            </section>
 
-            <div className="settings-group">
-              <h4>Safety &amp; Protection</h4>
+            <section className="settings-section">
+              <h4>Desktop Automation</h4>
               <label className="toggle-row">
-                <span>
-                  Keep app shortcuts ({isMac ? '.app / .webloc / .alias' : '.lnk / .url'}) untouched
-                  on Desktop
-                </span>
-                <input
-                  type="checkbox"
-                  checked={settings.ignoreShortcuts}
-                  onChange={(e) =>
-                    void updateSettings({ ignoreShortcuts: e.target.checked })
-                  }
-                />
-              </label>
-              <label className="toggle-row">
-                <span>Leave existing user folders untouched</span>
-                <input
-                  type="checkbox"
-                  checked={settings.ignoreExistingFolders}
-                  onChange={(e) =>
-                    void updateSettings({ ignoreExistingFolders: e.target.checked })
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="settings-group">
-              <h4>Idle Companion Behaviors</h4>
-              <label className="toggle-row">
-                <span>🌙 Quiet / Nap Mode (stay curled up while you focus)</span>
-                <input
-                  type="checkbox"
-                  checked={settings.quietMode}
-                  onChange={(e) =>
-                    void updateSettings({ quietMode: e.target.checked })
-                  }
-                />
-              </label>
-              <label className="toggle-row">
-                <span>🐾 Short Back-and-Forth Stroll (gentle stroll around home spot)</span>
-                <input
-                  type="checkbox"
-                  checked={settings.idlePatrol}
-                  disabled={settings.quietMode}
-                  onChange={(e) =>
-                    void updateSettings({ idlePatrol: e.target.checked })
-                  }
-                />
-              </label>
-              <label className="toggle-row">
-                <span>💤 Cozy Auto-Nap (curl up to sleep after 45s of quiet)</span>
-                <input
-                  type="checkbox"
-                  checked={settings.autoNap}
-                  disabled={settings.quietMode}
-                  onChange={(e) =>
-                    void updateSettings({ autoNap: e.target.checked })
-                  }
-                />
-              </label>
-              <label className="toggle-row">
-                <span>🐰 Mini Dust-Bunny Hunt (chase &amp; sweep stray dust bunnies)</span>
-                <input
-                  type="checkbox"
-                  checked={settings.dustBunnyHunt}
-                  disabled={settings.quietMode}
-                  onChange={(e) =>
-                    void updateSettings({ dustBunnyHunt: e.target.checked })
-                  }
-                />
-              </label>
-              <label className="toggle-row">
-                <span>👀 Live Clutter Watchdog (watch Desktop for newly dropped files)</span>
+                <span>Watch Desktop for new files</span>
                 <input
                   type="checkbox"
                   checked={settings.clutterWatchdog}
@@ -1102,9 +992,7 @@ export const PanelApp: React.FC = () => {
                 />
               </label>
               <label className="toggle-row">
-                <span>
-                  ⚡ Auto-Sort New Downloads &amp; Files (auto-detect rule &amp; animate sort live)
-                </span>
+                <span>Auto-sort new downloads and dropped files</span>
                 <input
                   type="checkbox"
                   checked={settings.autoSortNewFiles}
@@ -1115,7 +1003,100 @@ export const PanelApp: React.FC = () => {
                 />
               </label>
               <label className="toggle-row">
-                <span>✨ Curious Cursor Peek (face your mouse when nearby)</span>
+                <span>Start with companion only</span>
+                <input
+                  type="checkbox"
+                  checked={settings.startHiddenToCompanion}
+                  onChange={(e) =>
+                    void updateSettings({ startHiddenToCompanion: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Instant Quick Sweep (skip confirmation)</span>
+                <input
+                  type="checkbox"
+                  checked={settings.instantQuickSweep}
+                  onChange={(e) =>
+                    void updateSettings({ instantQuickSweep: e.target.checked })
+                  }
+                />
+              </label>
+            </section>
+
+            <section className="settings-section">
+              <h4>Protection</h4>
+              <label className="toggle-row">
+                <span>
+                  Keep shortcuts ({isMac ? '.app, .webloc, .alias' : '.lnk, .url'}) on Desktop
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.ignoreShortcuts}
+                  onChange={(e) =>
+                    void updateSettings({ ignoreShortcuts: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Leave existing folders untouched</span>
+                <input
+                  type="checkbox"
+                  checked={settings.ignoreExistingFolders}
+                  onChange={(e) =>
+                    void updateSettings({ ignoreExistingFolders: e.target.checked })
+                  }
+                />
+              </label>
+            </section>
+
+            <section className="settings-section">
+              <h4>Companion</h4>
+              <label className="toggle-row">
+                <span>Quiet mode</span>
+                <input
+                  type="checkbox"
+                  checked={settings.quietMode}
+                  onChange={(e) =>
+                    void updateSettings({ quietMode: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Idle stroll around home spot</span>
+                <input
+                  type="checkbox"
+                  checked={settings.idlePatrol}
+                  disabled={settings.quietMode}
+                  onChange={(e) =>
+                    void updateSettings({ idlePatrol: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Auto-nap after 45s idle</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoNap}
+                  disabled={settings.quietMode}
+                  onChange={(e) =>
+                    void updateSettings({ autoNap: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Dust-bunny hunt</span>
+                <input
+                  type="checkbox"
+                  checked={settings.dustBunnyHunt}
+                  disabled={settings.quietMode}
+                  onChange={(e) =>
+                    void updateSettings({ dustBunnyHunt: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Face nearby cursor</span>
                 <input
                   type="checkbox"
                   checked={settings.cursorPeek}
@@ -1125,12 +1106,8 @@ export const PanelApp: React.FC = () => {
                   }
                 />
               </label>
-            </div>
-
-            <div className="settings-group">
-              <h4>Companion Animation &amp; Sound</h4>
               <label className="select-row">
-                <span>Sweeping speed</span>
+                <span>Animation speed</span>
                 <select
                   value={settings.animationSpeed}
                   onChange={(e) =>
@@ -1139,13 +1116,13 @@ export const PanelApp: React.FC = () => {
                     })
                   }
                 >
-                  <option value="cozy">Cozy (slow &amp; relaxing)</option>
+                  <option value="cozy">Cozy</option>
                   <option value="normal">Normal</option>
-                  <option value="zippy">Zippy (fast)</option>
+                  <option value="zippy">Zippy</option>
                 </select>
               </label>
               <label className="toggle-row">
-                <span>Cute speech bubbles</span>
+                <span>Speech bubbles</span>
                 <input
                   type="checkbox"
                   checked={settings.showSpeechBubbles}
@@ -1155,7 +1132,7 @@ export const PanelApp: React.FC = () => {
                 />
               </label>
               <label className="toggle-row">
-                <span>Gentle sound effects</span>
+                <span>Sound effects</span>
                 <input
                   type="checkbox"
                   checked={settings.soundEnabled}
@@ -1164,12 +1141,12 @@ export const PanelApp: React.FC = () => {
                   }
                 />
               </label>
-            </div>
+            </section>
 
-            <div className="settings-group">
+            <section className="settings-section">
               <h4>Trash Suggestion Thresholds</h4>
               <label className="number-row">
-                <span>Flag installers older than (days)</span>
+                <span>Installers older than (days)</span>
                 <input
                   type="number"
                   min={1}
@@ -1183,7 +1160,7 @@ export const PanelApp: React.FC = () => {
                 />
               </label>
               <label className="number-row">
-                <span>Flag screenshots older than (days)</span>
+                <span>Screenshots older than (days)</span>
                 <input
                   type="number"
                   min={1}
@@ -1197,7 +1174,7 @@ export const PanelApp: React.FC = () => {
                 />
               </label>
               <label className="number-row">
-                <span>Flag large stale files over (MB)</span>
+                <span>Large untouched files over (MB)</span>
                 <input
                   type="number"
                   min={10}
@@ -1210,16 +1187,16 @@ export const PanelApp: React.FC = () => {
                   }
                 />
               </label>
-            </div>
+            </section>
           </div>
         )}
       </main>
 
-      {/* Sticky Sweep Action Footer on Tidy Tab */}
       {tab === 'tidy' && plan && plan.actions.length > 0 && (
         <footer className="panel-footer">
           <div className="footer-info">
-            <strong>{selectedTotal}</strong> of {plan.actions.length} item(s) selected
+            <strong>{selectedTotal}</strong> of {plan.actions.length} item
+            {plan.actions.length === 1 ? '' : 's'}
           </div>
           <button
             type="button"
@@ -1227,8 +1204,8 @@ export const PanelApp: React.FC = () => {
             disabled={sweeping || selectedTotal === 0}
             onClick={() => void handleStartSweep()}
           >
-            <Play size={15} />
-            {sweeping ? `${activeManifest.name} is sweeping...` : 'Start Sweeping! ✨'}
+            <Play size={14} />
+            {sweeping ? 'Sweeping...' : 'Sweep Desktop'}
           </button>
         </footer>
       )}
@@ -1241,7 +1218,7 @@ interface ActionSectionProps {
   badge: string;
   icon: React.ReactNode;
   actions: SweepAction[];
-  accent: 'pink' | 'mint' | 'amber';
+  sortUncheckedFallback?: boolean;
   onToggle: (id: string) => void;
   onSelectAll: (selected: boolean) => void;
 }
@@ -1251,13 +1228,13 @@ const ActionSection: React.FC<ActionSectionProps> = ({
   badge,
   icon,
   actions,
-  accent,
+  sortUncheckedFallback = false,
   onToggle,
   onSelectAll
 }) => {
   const allSelected = actions.every((a) => a.selected);
   return (
-    <section className={`action-section accent-${accent}`}>
+    <section className="action-section">
       <div className="section-header">
         <div className="section-title">
           {icon}
@@ -1269,7 +1246,7 @@ const ActionSection: React.FC<ActionSectionProps> = ({
           className="tiny-toggle-btn"
           onClick={() => onSelectAll(!allSelected)}
         >
-          {allSelected ? 'Uncheck all' : 'Check all'}
+          {allSelected ? 'None' : 'All'}
         </button>
       </div>
       <div className="action-list">
@@ -1281,11 +1258,16 @@ const ActionSection: React.FC<ActionSectionProps> = ({
               onClick={() => onToggle(item.id)}
               aria-label={`Toggle ${item.fileName}`}
             >
-              {item.selected ? <CheckSquare size={17} /> : <Square size={17} />}
+              {item.selected ? <CheckSquare size={16} /> : <Square size={16} />}
             </button>
             <div className="action-body" onClick={() => onToggle(item.id)}>
               <div className="action-filename">{item.fileName}</div>
-              <div className="action-reason">{item.reason}</div>
+              <div className="action-reason">
+                {item.reason}
+                {sortUncheckedFallback && !item.selected && item.category
+                  ? ` — if kept, moves to ${item.category}`
+                  : ''}
+              </div>
             </div>
             <div className="action-size">
               {item.isDirectory ? 'Folder' : formatBytes(item.sizeBytes)}

@@ -1,4 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Play,
+  Repeat,
+  RotateCcw,
+  Settings as SettingsIcon,
+  Square,
+  X
+} from 'lucide-react';
 import type {
   CharacterManifest,
   CharacterState,
@@ -1434,9 +1442,9 @@ export const OverlayStage: React.FC = () => {
             onMouseEnter={() => window.sweepie.setOverlayIgnoreMouse(false)}
             onMouseLeave={() => window.sweepie.setOverlayIgnoreMouse(true)}
             onClick={() => window.sweepie.openPanel()}
-            title="Click to open Sweepie Dashboard"
+            title="Open Sweepie"
           >
-            ✨ Sweepie Sandbox Preview — Click to Open Panel
+            Practice Desktop — Open Sweepie
           </button>
           {sandboxIcons.map((icon) => {
             const isTarget =
@@ -1585,7 +1593,7 @@ export const OverlayStage: React.FC = () => {
                   className="mini-dock-btn danger"
                   onClick={() => void window.sweepie.cancelSweep()}
                 >
-                  ⏹ Stop
+                  <Square size={11} /> Stop
                 </button>
               </div>
             )
@@ -1603,7 +1611,7 @@ export const OverlayStage: React.FC = () => {
                         Boolean(a.targetPath))
                   ).length
                 }{' '}
-                item(s)? ✨
+                item(s)?
               </div>
               <div className="arrange-prompt-actions">
                 <button
@@ -1616,7 +1624,7 @@ export const OverlayStage: React.FC = () => {
                     void window.sweepie.executeSweep(planToRun.actions);
                   }}
                 >
-                  ✨ Go!
+                  Sweep
                 </button>
                 <button
                   type="button"
@@ -1630,17 +1638,18 @@ export const OverlayStage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className="arrange-no-btn"
+                  className="arrange-no-btn icon-only"
                   onClick={() => setQuickScanPlan(null)}
-                  title="Cancel"
+                  title="Dismiss"
+                  aria-label="Dismiss"
                 >
-                  ✕
+                  <X size={12} />
                 </button>
               </div>
             </div>
           ) : showArrangePrompt ? (
             <div className="arrange-prompt-card">
-              <div className="arrange-prompt-text">Line up icons neatly? ✨</div>
+              <div className="arrange-prompt-text">Arrange icons into columns?</div>
               <div className="arrange-prompt-actions">
                 <button
                   type="button"
@@ -1658,7 +1667,7 @@ export const OverlayStage: React.FC = () => {
                     void window.sweepie.arrangeDesktopIcons();
                   }}
                 >
-                  ✨ Yes
+                  Arrange
                 </button>
                 <button
                   type="button"
@@ -1669,7 +1678,7 @@ export const OverlayStage: React.FC = () => {
                     window.sweepie.dismissArrangePrompt();
                   }}
                 >
-                  No
+                  Skip
                 </button>
               </div>
             </div>
@@ -1681,35 +1690,37 @@ export const OverlayStage: React.FC = () => {
                   className="pill-action primary"
                   disabled={busyMode !== 'none'}
                   onClick={() => void handleQuickSweepClick()}
-                  title="Quick scan & sweep your desktop"
+                  title="Scan and sweep desktop"
                 >
-                  🧹 {busyMode === 'scanning' ? '...' : 'Sweep'}
+                  <Play size={11} /> {busyMode === 'scanning' ? 'Scanning' : 'Sweep'}
                 </button>
                 <button
                   type="button"
                   className="pill-action"
                   disabled={busyMode !== 'none'}
                   onClick={() => void handleQuickUndoClick()}
-                  title="1-Click Full Undo last sweep"
+                  title="Undo last sweep"
                 >
-                  ↩️ {busyMode === 'undoing' ? '...' : 'Undo'}
+                  <RotateCcw size={12} /> {busyMode === 'undoing' ? 'Undoing' : 'Undo'}
                 </button>
                 <button
                   type="button"
-                  className="pill-action"
+                  className="pill-action icon-only"
                   disabled={busyMode !== 'none'}
                   onClick={() => void window.sweepie.cycleCharacter()}
-                  title="Switch companion (Harry / Mochi / Neko / Dexter)"
+                  title="Switch companion"
+                  aria-label="Switch companion"
                 >
-                  🐾
+                  <Repeat size={12} />
                 </button>
                 <button
                   type="button"
-                  className="pill-action"
+                  className="pill-action icon-only"
                   onClick={() => window.sweepie.openPanel()}
-                  title="Open full Sweepie Dashboard & Settings"
+                  title="Open Sweepie"
+                  aria-label="Open Sweepie"
                 >
-                  ⚙️
+                  <SettingsIcon size={12} />
                 </button>
               </div>
             )

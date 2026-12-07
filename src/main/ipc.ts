@@ -364,8 +364,8 @@ export function registerIpcHandlers(windows: AppWindows): {
         } else if (movedRecords.length > 0) {
           const singleAction = actions.length === 1 ? actions[0] : null;
           const summary = singleAction
-            ? `Auto-sorted "${singleAction.fileName}" → ${singleAction.category} ✨`
-            : `Auto-sorted ${movedRecords.length} new file${movedRecords.length === 1 ? '' : 's'}! ✨`;
+            ? `Sorted "${singleAction.fileName}" into ${singleAction.category}`
+            : `Sorted ${movedRecords.length} new file${movedRecords.length === 1 ? '' : 's'}`;
           sendToOverlay({
             type: 'sweep-finished',
             promptArrange: false,
@@ -813,8 +813,8 @@ export function registerIpcHandlers(windows: AppWindows): {
         type: 'arrange-completed',
         summaryText:
           process.platform === 'darwin'
-            ? 'Allow Finder Automation in Privacy Settings to move real Desktop icons ✨'
-            : 'Could not read Desktop icon positions right now.'
+            ? 'Enable Finder access in System Settings → Privacy → Automation to arrange icons.'
+            : 'Desktop icon positions unavailable.'
       });
       return { arrangedCount: 0, autoArrange: false };
     }
