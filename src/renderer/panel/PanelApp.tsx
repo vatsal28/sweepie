@@ -399,17 +399,16 @@ export const PanelApp: React.FC = () => {
   const sortItems = plan?.actions.filter((a) => a.kind === 'sort') ?? [];
   const trashSuggestions =
     plan?.actions.filter((a) => a.kind === 'trash-suggestion') ?? [];
-  const selectedTotal = useMemo(() => {
-    if (!plan || !settings) return 0;
-    return plan.actions.filter(
-      (a) =>
-        a.selected ||
-        (settings.sortUncheckedTrashSuggestions &&
-          a.kind === 'trash-suggestion' &&
-          !a.isDirectory &&
-          Boolean(a.targetPath))
-    ).length;
-  }, [plan, settings]);
+  const selectedTotal = plan
+    ? plan.actions.filter(
+        (a) =>
+          a.selected ||
+          (settings.sortUncheckedTrashSuggestions &&
+            a.kind === 'trash-suggestion' &&
+            !a.isDirectory &&
+            Boolean(a.targetPath))
+      ).length
+    : 0;
 
   return (
     <div
