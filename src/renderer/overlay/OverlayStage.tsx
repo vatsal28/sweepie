@@ -86,6 +86,17 @@ function getSpeedPxPerSec(speed: SweepSettings['animationSpeed']): number {
   }
 }
 
+function getCompanionSizePx(size?: SweepSettings['companionSize']): number {
+  switch (size) {
+    case 'medium':
+      return 156;
+    case 'large':
+      return 196;
+    default:
+      return 118;
+  }
+}
+
 const PixelDustBunny: React.FC<{ bunny: DustBunny }> = ({ bunny }) => (
   <div
     className={`dust-bunny-entity ${bunny.popping ? 'dust-bunny-popping' : ''}`}
@@ -182,6 +193,10 @@ export const OverlayStage: React.FC = () => {
 
   const settingsRef = useRef<SweepSettings | null>(null);
   settingsRef.current = settings;
+
+  const avatarSize = getCompanionSizePx(settings?.companionSize);
+  const avatarSizeRef = useRef(avatarSize);
+  avatarSizeRef.current = avatarSize;
 
   const charStateRef = useRef<CharacterState>('idle');
   charStateRef.current = charState;
@@ -543,6 +558,17 @@ export const OverlayStage: React.FC = () => {
     const unsub = window.sweepie.onOverlayCommand((cmd: OverlayCommand) => {
       if (cmd.type === 'set-settings' && cmd.settings) {
         setSettings(cmd.settings);
+        const nextSz = getCompanionSizePx(cmd.settings.companionSize);
+        const clampedX = Math.max(8, Math.min(window.innerWidth - nextSz - 12, posRef.current.x));
+        const clampedY = Math.max(8, Math.min(window.innerHeight - nextSz - 12, posRef.current.y));
+        if (clampedX !== posRef.current.x || clampedY !== posRef.current.y) {
+          posRef.current = { x: clampedX, y: clampedY };
+          homePosRef.current = {
+            x: Math.max(8, Math.min(window.innerWidth - nextSz - 12, homePosRef.current.x)),
+            y: Math.max(8, Math.min(window.innerHeight - nextSz - 12, homePosRef.current.y))
+          };
+          setRenderPos({ ...posRef.current });
+        }
         if (cmd.settings.quietMode && !isSweepingRef.current) {
           clearIdleTimers();
           clearDustBunny();
@@ -651,8 +677,9 @@ export const OverlayStage: React.FC = () => {
         // Position companion right over/beside the actual desktop icon center
         const rawX = action.iconPos ? action.iconPos.x - 10 : fallbackX;
         const rawY = action.iconPos ? action.iconPos.y - 18 : fallbackY;
-        const clampedX = Math.max(4, Math.min(window.innerWidth - 130, rawX));
-        const clampedY = Math.max(4, Math.min(window.innerHeight - 130, rawY));
+        const sz = avatarSizeRef.current;
+        const clampedX = Math.max(4, Math.min(window.innerWidth - sz - 12, rawX));
+        const clampedY = Math.max(4, Math.min(window.innerHeight - sz - 12, rawY));
 
         setActiveTargetPath(action.sourcePath);
         setCharActivity(isHarry ? 'broom' : 'normal');
@@ -777,7 +804,8 @@ export const OverlayStage: React.FC = () => {
           const toCy = Math.max(28, Math.min(window.innerHeight - 40, step.toPos.y + 30));
 
           const startWandSpell = () => {
-            const harryCenterX = posRef.current.x + 59;
+            const sz = avatarSizeRef.current;
+            const harryCenterX = posRef.current.x + sz / 2;
             const nextFacing: 'left' | 'right' = fromCx < harryCenterX ? 'left' : 'right';
             setFacing(nextFacing);
             facingRef.current = nextFacing;
@@ -797,8 +825,8 @@ export const OverlayStage: React.FC = () => {
 
             const speed = settingsRef.current?.animationSpeed ?? 'normal';
             const duration = speed === 'zippy' ? 0.56 : speed === 'cozy' ? 1.05 : 0.78;
-            const wandX = posRef.current.x + (nextFacing === 'left' ? 18 : 100);
-            const wandY = posRef.current.y + 56;
+            const wandX = posRef.current.x + Math.round(sz * (nextFacing === 'left' ? 0.15 : 0.85));
+            const wandY = posRef.current.y + Math.round(sz * 0.48);
 
             // Small wand-tip launch sparkle pop as the spell bolt shoots out
             spawnBurst(wandX, wandY, 7, 'sparkle', ['#ffffff', '#fde047', '#38bdf8']);
@@ -1165,10 +1193,12 @@ export const OverlayStage: React.FC = () => {
           dustCooldown -= dt;
           if (dustCooldown <= 0 && (target.speedScale ?? 1) >= 0.7) {
             const onBroom = charActivityRef.current === 'broom';
+            const sz = avatarSizeRef.current;
             dustCooldown = onBroom ? 0.08 : 0.14;
             spawnBurst(
-              posRef.current.x + (onBroom ? (facingRef.current === 'left' ? 98 : 20) : 56),
-              posRef.current.y + (onBroom ? 78 : 98),
+              posRef.current.x +
+                Math.round(onBroom ? sz * (facingRef.current === 'left' ? 0.83 : 0.17) : sz * 0.48),
+              posRef.current.y + Math.round(sz * (onBroom ? 0.66 : 0.83)),
               onBroom ? 2 : 2,
               onBroom ? 'sparkle' : 'dust',
               onBroom
@@ -1186,7 +1216,7 @@ export const OverlayStage: React.FC = () => {
         const rawT = Math.min(1, nextElapsed / sp.duration);
         const SPARK_SPLIT = 0.36;
 
-        const harryCenterX = posRef.current.x + 59;
+        const harryCenterX = posRef.current.x + avatarSizeRef.current / 2;
 
         if (rawT < SPARK_SPLIT) {
           // Phase 1: Crisp glowing star spark shoots briskly out of Harry's wand to the folder!
@@ -1357,8 +1387,9 @@ export const OverlayStage: React.FC = () => {
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!dragRef.current.dragging) return;
-    const nx = Math.max(8, Math.min(window.innerWidth - 130, e.clientX - dragRef.current.offsetX));
-    const ny = Math.max(8, Math.min(window.innerHeight - 130, e.clientY - dragRef.current.offsetY));
+    const sz = avatarSizeRef.current;
+    const nx = Math.max(8, Math.min(window.innerWidth - sz - 12, e.clientX - dragRef.current.offsetX));
+    const ny = Math.max(8, Math.min(window.innerHeight - sz - 12, e.clientY - dragRef.current.offsetY));
     if (Math.hypot(nx - posRef.current.x, ny - posRef.current.y) > 4) {
       dragRef.current.moved = true;
       if (charStateRef.current === 'sleep') setCharState('idle');
@@ -1423,11 +1454,11 @@ export const OverlayStage: React.FC = () => {
 
   // Edge-aware layout flags so bubbles & mini prompts never clip off-screen
   const nearTop = renderPos.y < 84;
-  const nearBottom = renderPos.y > window.innerHeight - 175;
+  const nearBottom = renderPos.y > window.innerHeight - (avatarSize + 58);
   const edgeAlignClass =
     renderPos.x < 105
       ? 'edge-left'
-      : renderPos.x > window.innerWidth - 220
+      : renderPos.x > window.innerWidth - (avatarSize + 102)
         ? 'edge-right'
         : '';
 
@@ -1577,7 +1608,7 @@ export const OverlayStage: React.FC = () => {
             manifest={activeManifest}
             state={charState}
             facing={facing}
-            size={118}
+            size={avatarSize}
             isHovered={hovered}
             activity={activeManifest.id === 'harry' ? charActivity : 'normal'}
           />

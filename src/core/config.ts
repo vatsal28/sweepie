@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: SweepSettings = {
   largeFileMb: 100,
   largeFileAgeDays: 60,
   animationSpeed: 'normal',
+  companionSize: 'small',
   soundEnabled: true,
   showSpeechBubbles: true,
   startHiddenToCompanion: true,

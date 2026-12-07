@@ -1106,6 +1106,21 @@ export const PanelApp: React.FC = () => {
                 />
               </label>
               <label className="select-row">
+                <span>Companion size</span>
+                <select
+                  value={settings.companionSize}
+                  onChange={(e) =>
+                    void updateSettings({
+                      companionSize: e.target.value as SweepSettings['companionSize']
+                    })
+                  }
+                >
+                  <option value="small">Small</option>
+                  <option value="medium">Medium</option>
+                  <option value="large">Large</option>
+                </select>
+              </label>
+              <label className="select-row">
                 <span>Animation speed</span>
                 <select
                   value={settings.animationSpeed}

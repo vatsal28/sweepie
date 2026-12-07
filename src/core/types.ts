@@ -79,6 +79,7 @@ export interface SweepSettings {
   largeFileMb: number;
   largeFileAgeDays: number;
   animationSpeed: 'cozy' | 'normal' | 'zippy';
+  companionSize: 'small' | 'medium' | 'large';
   soundEnabled: boolean;
   showSpeechBubbles: boolean;
   startHiddenToCompanion: boolean;
