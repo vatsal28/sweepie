@@ -581,6 +581,344 @@ body.panel-mode #root {
   animation: twinkle 0.7s ease-in-out infinite alternate;
 }
 
+/* ===========================
+   Harry Potter Wizard Rig FX
+   =========================== */
+
+.harry-rig-root.rig-state-idle .harry-body-group {
+  animation: cozyBreath 2.8s ease-in-out infinite;
+}
+
+.harry-rig-root.rig-state-walk .harry-body-group {
+  animation: nekoBounce 0.36s ease-in-out infinite;
+}
+
+.harry-rig-root.rig-state-walk .harry-foot-left {
+  animation: pawStep 0.36s ease-in-out infinite;
+}
+
+.harry-rig-root.rig-state-walk .harry-foot-right {
+  animation: pawStep 0.36s ease-in-out infinite reverse;
+}
+
+.harry-rig-root.rig-state-celebrate .harry-body-group {
+  animation: happyJump 0.52s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+.harry-rig-root.rig-state-sleep .harry-body-group {
+  animation: cozyBreath 4s ease-in-out infinite;
+}
+
+/* Nimbus 2000 smooth banking & sweeping flight */
+.harry-broom-group {
+  animation: harryBroomHover 0.9s ease-in-out infinite;
+}
+
+.harry-rig-root.rig-state-sweep .harry-broom-group {
+  animation: harryBroomSweep 0.42s ease-in-out infinite;
+}
+
+.harry-cape-billow {
+  animation: harryCapeBillow 0.38s ease-in-out infinite;
+}
+
+.harry-scarf-flutter {
+  animation: harryScarfFlutter 0.34s ease-in-out infinite;
+}
+
+.harry-scarf-tail {
+  animation: harryScarfIdleSway 3.1s ease-in-out infinite;
+}
+
+.harry-broom-twigs {
+  animation: harryTwigsRush 0.24s ease-in-out infinite;
+}
+
+.harry-speed-lines {
+  animation: harrySpeedLines 0.55s ease-in-out infinite;
+}
+
+.harry-broom-gust {
+  transform-origin: 126px 120px;
+  animation: harryGustSwirl 0.36s ease-in-out infinite;
+}
+
+/* Wand swish-and-flick & Lumos glow */
+.harry-wand-cast {
+  animation: harryWandSwishFlick 0.56s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.harry-wand-wave {
+  animation: harryWandGentleWave 1.6s ease-in-out infinite;
+}
+
+.harry-wand-rest {
+  animation: dusterRest 3s ease-in-out infinite;
+}
+
+.harry-wand-tip-glow {
+  animation: harryWandTipPulse 0.65s ease-in-out infinite alternate;
+}
+
+.harry-spark-twinkle {
+  animation: twinkle 0.45s ease-in-out infinite alternate;
+}
+
+/* Idle Activity: Orbiting Golden Snitch with fluttering wings */
+.harry-snitch-orbit {
+  animation: harrySnitchOrbit 3.6s ease-in-out infinite;
+}
+
+.harry-snitch-wing-left {
+  animation: harrySnitchWingL 0.12s ease-in-out infinite alternate;
+}
+
+.harry-snitch-wing-right {
+  animation: harrySnitchWingR 0.12s ease-in-out infinite alternate;
+}
+
+/* Idle Activity: Levitating Hogwarts Spellbook */
+.harry-spellbook-float {
+  animation: harrySpellbookFloat 2.4s ease-in-out infinite;
+}
+
+.harry-rune-rise {
+  animation: floatZzz 1.8s ease-in-out infinite;
+}
+
+/* Full-screen Magic Wand Spell Beam & Levitation Layer */
+.magic-spell-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.magic-spell-beam-glow {
+  stroke-linecap: round;
+  filter: blur(4px);
+  animation: spellBeamPulse 0.38s ease-in-out infinite alternate;
+}
+
+.magic-spell-beam-core {
+  stroke-linecap: round;
+  stroke-dasharray: 12 8;
+  animation: spellBeamFlow 0.42s linear infinite;
+}
+
+.magic-levitated-orb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 35%, rgba(254, 249, 195, 0.96), rgba(253, 224, 71, 0.78));
+  border: 2px solid #f59e0b;
+  box-shadow:
+    0 0 18px rgba(250, 204, 21, 0.85),
+    0 0 34px rgba(220, 38, 38, 0.38);
+  color: #451a03;
+  font-size: 11px;
+  font-weight: 800;
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  will-change: transform;
+}
+
+@keyframes harryBroomHover {
+  0%,
+  100% {
+    transform: translateY(-2px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(2.5deg);
+  }
+}
+
+@keyframes harryBroomSweep {
+  0%,
+  100% {
+    transform: translateY(-4px) rotate(-6deg) scale(1.02);
+  }
+  50% {
+    transform: translateY(-12px) rotate(5deg) scale(1.04);
+  }
+}
+
+@keyframes harryCapeBillow {
+  0%,
+  100% {
+    transform: rotate(-4deg) scaleX(0.98);
+  }
+  50% {
+    transform: rotate(6deg) scaleX(1.05);
+  }
+}
+
+@keyframes harryScarfFlutter {
+  0%,
+  100% {
+    transform: rotate(-6deg) scaleX(0.96);
+  }
+  50% {
+    transform: rotate(8deg) scaleX(1.06);
+  }
+}
+
+@keyframes harryScarfIdleSway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes harryTwigsRush {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+@keyframes harrySpeedLines {
+  0%,
+  100% {
+    transform: translateX(0px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateX(-7px);
+    opacity: 0.95;
+  }
+}
+
+@keyframes harryGustSwirl {
+  0%,
+  100% {
+    transform: scale(0.92) rotate(-8deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.08) rotate(10deg);
+    opacity: 1;
+  }
+}
+
+@keyframes harryWandSwishFlick {
+  0% {
+    transform: rotate(-14deg);
+  }
+  38% {
+    transform: rotate(16deg);
+  }
+  65% {
+    transform: rotate(-8deg);
+  }
+  100% {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes harryWandGentleWave {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes harryWandTipPulse {
+  from {
+    transform: scale(0.88);
+    opacity: 0.85;
+  }
+  to {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+}
+
+@keyframes harrySnitchOrbit {
+  0% {
+    transform: translate(0px, 0px) rotate(-6deg);
+  }
+  25% {
+    transform: translate(-10px, -9px) rotate(5deg);
+  }
+  50% {
+    transform: translate(-22px, 4px) rotate(-4deg);
+  }
+  75% {
+    transform: translate(-8px, 10px) rotate(6deg);
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(-6deg);
+  }
+}
+
+@keyframes harrySnitchWingL {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes harrySnitchWingR {
+  from {
+    transform: rotate(24deg);
+  }
+  to {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes harrySpellbookFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes spellBeamPulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
+
+@keyframes spellBeamFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
 .custom-sprite-fallback {
   border-radius: 20px;
   border: 2px dashed #f472b6;
@@ -634,6 +972,25 @@ body.panel-mode #root {
 
 .sprite-state-celebrate .custom-sprite-box {
   animation: spriteCelebrateHop 0.44s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+.sprite-activity-broom .custom-sprite-box {
+  animation: harryBroomHover 0.78s ease-in-out infinite;
+}
+
+.sprite-activity-broom.sprite-state-sweep .custom-sprite-box {
+  animation: harryBroomSweep 0.42s ease-in-out infinite;
+}
+
+.sprite-activity-broom .sprite-ground-shadow {
+  width: 48%;
+  opacity: 0.52;
+}
+
+.sprite-activity-cast .custom-sprite-box {
+  animation: none;
+  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.42))
+    drop-shadow(0 4px 8px rgba(45, 22, 65, 0.22));
 }
 
 @keyframes spriteWalkBob {
@@ -1501,6 +1858,128 @@ body.panel-mode #root {
 
 .number-row input {
   width: 78px;
+}
+
+.settings-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.settings-group-header h4 {
+  margin: 0;
+}
+
+.text-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 12.5px;
+  border-bottom: 1px solid #faf2f7;
+}
+
+.text-input-row input {
+  width: 170px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  background: #fffcfd;
+}
+
+.rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 11px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.rule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #fff9fc;
+  border: 1px solid #f6e4ef;
+}
+
+.rule-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rule-folder-chip {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #6b21a8;
+}
+
+.rule-meta {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  word-break: break-word;
+}
+
+.rule-delete-btn {
+  border: none;
+  background: transparent;
+  color: #9d174d;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.rule-delete-btn:hover {
+  opacity: 1;
+  background: #fce7f3;
+}
+
+.add-rule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px dashed #f3d7e8;
+}
+
+.add-rule-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 6px;
+}
+
+.add-rule-bottom {
+  display: flex;
+  gap: 6px;
+}
+
+.add-rule-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border);
+  font-size: 11.5px;
+  color: var(--ink);
+  background: #fffcfd;
+}
+
+.add-rule-btn {
+  padding: 6px 10px;
+  white-space: nowrap;
 }
 
 /* Buttons & Footer */

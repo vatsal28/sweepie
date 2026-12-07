@@ -5,6 +5,7 @@ import {
   FolderOpen,
   History,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Settings as SettingsIcon,
@@ -13,11 +14,13 @@ import {
   Square,
   CircleStop,
   Trash2,
-  Wand2
+  Wand2,
+  X
 } from 'lucide-react';
 import type {
   CharacterManifest,
   CharacterState,
+  SortRule,
   SweepAction,
   SweepPlan,
   SweepProgressEvent,
@@ -32,6 +35,61 @@ import {
 } from '../characters/registry';
 
 type TabId = 'tidy' | 'characters' | 'history' | 'settings';
+
+const DEFAULT_RULES_PRESET: SortRule[] = [
+  {
+    category: 'Screenshots',
+    extensions: ['.png', '.jpg', '.jpeg', '.webp'],
+    namePrefixes: ['screenshot', 'capture', 'snip', 'screen shot', 'recording']
+  },
+  {
+    category: 'Images',
+    extensions: ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg', '.ico', '.heic', '.avif']
+  },
+  {
+    category: 'Documents',
+    extensions: ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.md', '.rtf', '.csv', '.odt']
+  },
+  {
+    category: 'Installers',
+    extensions: ['.exe', '.msi', '.msix', '.appx', '.dmg', '.pkg']
+  },
+  {
+    category: 'Archives',
+    extensions: ['.zip', '.7z', '.rar', '.tar', '.gz', '.bz2', '.xz']
+  },
+  {
+    category: 'Media',
+    extensions: ['.mp4', '.mov', '.mkv', '.avi', '.webm', '.mp3', '.wav', '.flac', '.m4a', '.ogg']
+  },
+  {
+    category: 'Code & Data',
+    extensions: ['.json', '.yaml', '.yml', '.xml', '.sql', '.js', '.ts', '.tsx', '.jsx', '.py', '.html', '.css', '.ps1', '.sh']
+  }
+];
+
+function parseExtensionsInput(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[,\s]+/)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+        .map((ext) => (ext.startsWith('.') ? ext : `.${ext}`))
+    )
+  );
+}
+
+function parsePrefixesInput(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+}
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
@@ -59,6 +117,10 @@ export const PanelApp: React.FC = () => {
   const [history, setHistory] = useState<UndoSession[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [previewState, setPreviewState] = useState<CharacterState>('idle');
+  const [previewActivity, setPreviewActivity] = useState<'normal' | 'broom' | 'cast'>('normal');
+  const [newRuleFolder, setNewRuleFolder] = useState('');
+  const [newRuleExts, setNewRuleExts] = useState('');
+  const [newRulePrefixes, setNewRulePrefixes] = useState('');
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -142,6 +204,10 @@ export const PanelApp: React.FC = () => {
     };
   }, [notify, refreshHistory, runScan]);
 
+  const isMac = window.sweepie.platform === 'darwin';
+  const trashName = isMac ? 'Trash' : 'Recycle Bin';
+  const osDesktopLabel = isMac ? 'macOS Desktop' : 'Windows Desktop';
+
   const updateSettings = async (patch: Partial<SweepSettings>) => {
     if (!settings) return;
     const next = { ...settings, ...patch };
@@ -151,10 +217,84 @@ export const PanelApp: React.FC = () => {
       notify(
         patch.mode === 'sandbox'
           ? 'Switched to Safe Mock Sandbox Mode ✨'
-          : 'Switched to Real Windows Desktop Mode'
+          : `Switched to Real ${osDesktopLabel} Mode`
       );
       void runScan();
+    } else if (
+      patch.customRules !== undefined ||
+      patch.moveUnsureToReview !== undefined ||
+      patch.reviewFolderName !== undefined
+    ) {
+      void runScan();
     }
+  };
+
+  const handleAddSortRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settings) return;
+    const category = newRuleFolder.trim();
+    const extensions = parseExtensionsInput(newRuleExts);
+    const namePrefixes = parsePrefixesInput(newRulePrefixes);
+
+    if (!category) {
+      notify('Enter a folder name for the new rule!');
+      return;
+    }
+    if (extensions.length === 0 && namePrefixes.length === 0) {
+      notify('Add at least one extension (like .arw, .psd) or filename prefix!');
+      return;
+    }
+
+    const nextRule: SortRule = {
+      category,
+      extensions,
+      ...(namePrefixes.length > 0 ? { namePrefixes } : {})
+    };
+
+    const existingIdx = settings.customRules.findIndex(
+      (r) => r.category.toLowerCase() === category.toLowerCase()
+    );
+    const nextRules =
+      existingIdx >= 0
+        ? settings.customRules.map((r, i) =>
+            i === existingIdx
+              ? {
+                  ...r,
+                  extensions: Array.from(new Set([...r.extensions, ...extensions])),
+                  namePrefixes:
+                    namePrefixes.length > 0 || (r.namePrefixes && r.namePrefixes.length > 0)
+                      ? Array.from(new Set([...(r.namePrefixes ?? []), ...namePrefixes]))
+                      : undefined
+                }
+              : r
+          )
+        : [nextRule, ...settings.customRules];
+
+    await updateSettings({ customRules: nextRules });
+    setNewRuleFolder('');
+    setNewRuleExts('');
+    setNewRulePrefixes('');
+    notify(
+      existingIdx >= 0
+        ? `Updated "${category}" sorting rule! ✨`
+        : `Added sorting rule for "${category}"! ✨`
+    );
+  };
+
+  const handleDeleteSortRule = async (category: string) => {
+    if (!settings) return;
+    const nextRules = settings.customRules.filter((r) => r.category !== category);
+    await updateSettings({ customRules: nextRules });
+    notify(`Removed "${category}" rule`);
+  };
+
+  const handleResetDefaultRules = async () => {
+    await updateSettings({
+      customRules: DEFAULT_RULES_PRESET,
+      moveUnsureToReview: true,
+      reviewFolderName: 'For Review'
+    });
+    notify('Restored default sorting rules & "For Review" folder ✨');
   };
 
   const toggleAction = (id: string) => {
@@ -181,7 +321,11 @@ export const PanelApp: React.FC = () => {
       const res = await window.sweepie.arrangeDesktopIcons();
       setShowArrangeBanner(false);
       if (res.autoArrange) {
-        notify('Windows Auto-Arrange is already turned on and organizing icons! ✨');
+        notify(
+          isMac
+            ? 'Finder Sort By is already turned on and organizing icons! ✨'
+            : 'Windows Auto-Arrange is already turned on and organizing icons! ✨'
+        );
       } else if (res.arrangedCount > 0) {
         notify(`Arranged ${res.arrangedCount} desktop icon(s) into neat columns! ✨`);
       } else {
@@ -194,8 +338,7 @@ export const PanelApp: React.FC = () => {
 
   const handleStartSweep = async () => {
     if (!plan) return;
-    const selectedCount = plan.actions.filter((a) => a.selected).length;
-    if (selectedCount === 0) {
+    if (selectedTotal === 0) {
       notify('Select at least one item to sweep!');
       return;
     }
@@ -224,11 +367,11 @@ export const PanelApp: React.FC = () => {
       const parts: string[] = [];
       if (res.restoredCount > 0) parts.push(`Restored ${res.restoredCount} moved`);
       if (res.restoredTrashCount > 0)
-        parts.push(`recovered ${res.restoredTrashCount} from Recycle Bin`);
+        parts.push(`recovered ${res.restoredTrashCount} from ${trashName}`);
       if (res.restoredIconPosCount > 0)
         parts.push(`snapped ${res.restoredIconPosCount} icon spot(s) back`);
       if (res.trashedNoteCount > 0)
-        parts.push(`${res.trashedNoteCount} item(s) no longer in Recycle Bin`);
+        parts.push(`${res.trashedNoteCount} item(s) no longer in ${trashName}`);
       if (res.errors.length > 0) parts.push(`(${res.errors.length} note(s))`);
       notify((parts.join(' • ') || 'Full Undo completed') + ' ✨');
       await refreshHistory();
@@ -256,7 +399,17 @@ export const PanelApp: React.FC = () => {
   const sortItems = plan?.actions.filter((a) => a.kind === 'sort') ?? [];
   const trashSuggestions =
     plan?.actions.filter((a) => a.kind === 'trash-suggestion') ?? [];
-  const selectedTotal = plan?.actions.filter((a) => a.selected).length ?? 0;
+  const selectedTotal = useMemo(() => {
+    if (!plan || !settings) return 0;
+    return plan.actions.filter(
+      (a) =>
+        a.selected ||
+        (settings.sortUncheckedTrashSuggestions &&
+          a.kind === 'trash-suggestion' &&
+          !a.isDirectory &&
+          Boolean(a.targetPath))
+    ).length;
+  }, [plan, settings]);
 
   return (
     <div className="panel-shell">
@@ -273,7 +426,7 @@ export const PanelApp: React.FC = () => {
           <div className="brand-copy">
             <h1>Sweepie</h1>
             <p>
-              With <strong>{activeManifest.name}</strong> • Safe Recycle Bin &amp; 1-Click Undo
+              With <strong>{activeManifest.name}</strong> • Safe {trashName} &amp; 1-Click Undo
             </p>
           </div>
           <div className="header-quick-btns">
@@ -430,8 +583,8 @@ export const PanelApp: React.FC = () => {
                   {plan.isSandbox
                     ? 'Sandbox Mode: watch mock icons sweep right off your screen!'
                     : plan.usedRealIconCoords
-                      ? 'Real Windows icon positions detected — companion will walk directly to each icon!'
-                      : 'Real Desktop Mode: Recycle Bin & Undo protected (using smooth roam waypoints).'}
+                      ? `Real ${isMac ? 'macOS' : 'Windows'} icon positions detected — companion will walk directly to each icon!`
+                      : `Real Desktop Mode: ${trashName} & Undo protected (using smooth roam waypoints).`}
                 </div>
               )}
             </div>
@@ -526,7 +679,7 @@ export const PanelApp: React.FC = () => {
             {duplicates.length > 0 && (
               <ActionSection
                 title="Exact Duplicates"
-                badge="Recycle Bin"
+                badge={trashName}
                 icon={<Copy size={15} />}
                 actions={duplicates}
                 accent="pink"
@@ -550,7 +703,11 @@ export const PanelApp: React.FC = () => {
             {trashSuggestions.length > 0 && (
               <ActionSection
                 title="Trash Suggestions (Review First)"
-                badge="Optional • Recycle Bin"
+                badge={
+                  settings.sortUncheckedTrashSuggestions
+                    ? `Optional ${trashName} • Unchecked still sorts`
+                    : `Optional • ${trashName}`
+                }
                 icon={<Trash2 size={15} />}
                 actions={trashSuggestions}
                 accent="amber"
@@ -570,13 +727,38 @@ export const PanelApp: React.FC = () => {
                   <button
                     key={st}
                     type="button"
-                    className={previewState === st ? 'active' : ''}
-                    onClick={() => setPreviewState(st)}
+                    className={previewActivity === 'normal' && previewState === st ? 'active' : ''}
+                    onClick={() => {
+                      setPreviewActivity('normal');
+                      setPreviewState(st);
+                    }}
                   >
                     {st}
                   </button>
                 )
               )}
+              <button
+                type="button"
+                className={previewActivity === 'broom' ? 'active' : ''}
+                onClick={() => {
+                  setPreviewActivity('broom');
+                  setPreviewState('walk');
+                }}
+                title="Preview Harry Potter flying his Nimbus 2000"
+              >
+                🧹 nimbus
+              </button>
+              <button
+                type="button"
+                className={previewActivity === 'cast' ? 'active' : ''}
+                onClick={() => {
+                  setPreviewActivity('cast');
+                  setPreviewState('sweep');
+                }}
+                title="Preview Harry Potter casting wand spells"
+              >
+                🪄 spell
+              </button>
             </div>
 
             <div className="character-grid">
@@ -592,6 +774,7 @@ export const PanelApp: React.FC = () => {
                       <CharacterAvatar
                         manifest={char}
                         state={previewState}
+                        activity={char.id === 'harry' ? previewActivity : 'normal'}
                         size={104}
                       />
                     </div>
@@ -645,7 +828,7 @@ export const PanelApp: React.FC = () => {
           <div className="history-view">
             <div className="history-top-bar">
               <p>
-                Full 1-Click Undo restores moved files, recovers Recycle Bin items, and snaps
+                Full 1-Click Undo restores moved files, recovers {trashName} items, and snaps
                 real Desktop icons back to their original spots!
               </p>
               <button
@@ -653,7 +836,7 @@ export const PanelApp: React.FC = () => {
                 className="secondary-btn"
                 onClick={() => void window.sweepie.openRecycleBin()}
               >
-                <Trash2 size={14} /> Open Recycle Bin
+                <Trash2 size={14} /> Open {trashName}
               </button>
             </div>
 
@@ -677,7 +860,7 @@ export const PanelApp: React.FC = () => {
                           </span>
                         </div>
                         <div className="history-stats">
-                          {moved} moved • {trashed} sent to Recycle Bin
+                          {moved} moved • {trashed} sent to {trashName}
                           {s.undoneAt ? ' • Undone ✓' : ''}
                         </div>
                       </div>
@@ -736,9 +919,112 @@ export const PanelApp: React.FC = () => {
             </div>
 
             <div className="settings-group">
+              <div className="settings-group-header">
+                <h4>📁 Sorting Rules &amp; &ldquo;For Review&rdquo; Folder</h4>
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => void handleResetDefaultRules()}
+                >
+                  Reset Defaults
+                </button>
+              </div>
+              <label className="toggle-row">
+                <span>Move unsure / unknown files into a review folder</span>
+                <input
+                  type="checkbox"
+                  checked={settings.moveUnsureToReview}
+                  onChange={(e) =>
+                    void updateSettings({ moveUnsureToReview: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>Sort unchecked Trash Suggestions (large videos, old installers) into folders</span>
+                <input
+                  type="checkbox"
+                  checked={settings.sortUncheckedTrashSuggestions}
+                  onChange={(e) =>
+                    void updateSettings({ sortUncheckedTrashSuggestions: e.target.checked })
+                  }
+                />
+              </label>
+              {settings.moveUnsureToReview && (
+                <label className="text-input-row">
+                  <span>Review folder name</span>
+                  <input
+                    type="text"
+                    value={settings.reviewFolderName}
+                    placeholder="For Review"
+                    onChange={(e) =>
+                      void updateSettings({ reviewFolderName: e.target.value })
+                    }
+                  />
+                </label>
+              )}
+
+              <div className="rules-list">
+                {settings.customRules.map((rule) => (
+                  <div key={rule.category} className="rule-row">
+                    <div className="rule-info">
+                      <span className="rule-folder-chip">📁 {rule.category}</span>
+                      <span className="rule-meta">
+                        {rule.extensions.length > 0
+                          ? rule.extensions.join(', ')
+                          : 'Any extension'}
+                        {rule.namePrefixes && rule.namePrefixes.length > 0
+                          ? ` • starts with: ${rule.namePrefixes.join(', ')}`
+                          : ''}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="rule-delete-btn"
+                      onClick={() => void handleDeleteSortRule(rule.category)}
+                      title={`Remove ${rule.category} rule`}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <form className="add-rule-form" onSubmit={(e) => void handleAddSortRule(e)}>
+                <div className="add-rule-grid">
+                  <input
+                    type="text"
+                    placeholder="Folder (e.g. RAW Photos)"
+                    value={newRuleFolder}
+                    onChange={(e) => setNewRuleFolder(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Extensions (e.g. .arw, .dng)"
+                    value={newRuleExts}
+                    onChange={(e) => setNewRuleExts(e.target.value)}
+                  />
+                </div>
+                <div className="add-rule-bottom">
+                  <input
+                    type="text"
+                    placeholder="Optional name prefixes (e.g. invoice, receipt)"
+                    value={newRulePrefixes}
+                    onChange={(e) => setNewRulePrefixes(e.target.value)}
+                  />
+                  <button type="submit" className="secondary-btn add-rule-btn">
+                    <Plus size={14} /> Add Rule
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="settings-group">
               <h4>Safety &amp; Protection</h4>
               <label className="toggle-row">
-                <span>Keep app shortcuts (.lnk / .url) untouched on Desktop</span>
+                <span>
+                  Keep app shortcuts ({isMac ? '.app / .webloc / .alias' : '.lnk / .url'}) untouched
+                  on Desktop
+                </span>
                 <input
                   type="checkbox"
                   checked={settings.ignoreShortcuts}
@@ -805,13 +1091,26 @@ export const PanelApp: React.FC = () => {
                 />
               </label>
               <label className="toggle-row">
-                <span>👀 Live Clutter Watchdog (inspect newly dropped files live)</span>
+                <span>👀 Live Clutter Watchdog (watch Desktop for newly dropped files)</span>
                 <input
                   type="checkbox"
                   checked={settings.clutterWatchdog}
                   disabled={settings.quietMode}
                   onChange={(e) =>
                     void updateSettings({ clutterWatchdog: e.target.checked })
+                  }
+                />
+              </label>
+              <label className="toggle-row">
+                <span>
+                  ⚡ Auto-Sort New Downloads &amp; Files (auto-detect rule &amp; animate sort live)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoSortNewFiles}
+                  disabled={settings.quietMode || !settings.clutterWatchdog}
+                  onChange={(e) =>
+                    void updateSettings({ autoSortNewFiles: e.target.checked })
                   }
                 />
               </label>

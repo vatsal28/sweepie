@@ -14,7 +14,14 @@ import {
   MOCHI_MANIFEST,
   pickSpeechLine
 } from '../characters/registry';
-import { playBoop, playCelebrateChime, playSweepPop } from '../utils/sound';
+import type { CharacterActivity } from '../characters/types';
+import {
+  playBoop,
+  playBroomWhoosh,
+  playCelebrateChime,
+  playMagicCast,
+  playSweepPop
+} from '../utils/sound';
 import { ParticlesLayer, type Particle } from './Particles';
 
 interface DustBunny {
@@ -25,14 +32,36 @@ interface DustBunny {
   popping: boolean;
 }
 
+interface ActiveMagicSpell {
+  stepId: string;
+  fileName: string;
+  phase: 'spark' | 'levitate';
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  orbX: number;
+  orbY: number;
+  sparkX: number;
+  sparkY: number;
+  sparkTrail: Array<{ x: number; y: number }>;
+  wandX: number;
+  wandY: number;
+  hitTriggered: boolean;
+  elapsed: number;
+  duration: number;
+  onComplete: () => void;
+}
+
 function getIconEmoji(fileName: string): string {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.pdf')) return '📄';
   if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return '🖼️';
-  if (lower.endsWith('.exe') || lower.endsWith('.msi')) return '💿';
+  if (lower.endsWith('.exe') || lower.endsWith('.msi') || lower.endsWith('.dmg') || lower.endsWith('.pkg')) return '💿';
   if (lower.endsWith('.zip') || lower.endsWith('.7z')) return '🗜️';
   if (lower.endsWith('.md') || lower.endsWith('.txt')) return '📝';
-  if (lower.endsWith('.lnk')) return '🔗';
+  if (lower.endsWith('.lnk') || lower.endsWith('.webloc') || lower.endsWith('.alias')) return '🔗';
+  if (lower.endsWith('.app')) return '🧩';
   if (lower.endsWith('.crdownload') || lower.endsWith('.tmp')) return '⏳';
   if (!lower.includes('.')) return '📁';
   return '📦';
@@ -93,7 +122,9 @@ export const OverlayStage: React.FC = () => {
   const [customChars, setCustomChars] = useState<CharacterManifest[]>([]);
   const [characterId, setCharacterId] = useState<string>('mochi');
   const [charState, setCharState] = useState<CharacterState>('idle');
+  const [charActivity, setCharActivity] = useState<CharacterActivity>('normal');
   const [facing, setFacing] = useState<'left' | 'right'>('right');
+  const [magicSpell, setMagicSpell] = useState<ActiveMagicSpell | null>(null);
   const [speech, setSpeech] = useState<string | null>('Hi! Hover me anytime~ ✨');
   const [hovered, setHovered] = useState(false);
   const [showPillBar, setShowPillBar] = useState(false);
@@ -146,6 +177,11 @@ export const OverlayStage: React.FC = () => {
 
   const charStateRef = useRef<CharacterState>('idle');
   charStateRef.current = charState;
+  const charActivityRef = useRef<CharacterActivity>('normal');
+  charActivityRef.current = charActivity;
+  const facingRef = useRef<'left' | 'right'>('right');
+  facingRef.current = facing;
+  const magicSpellRef = useRef<ActiveMagicSpell | null>(null);
 
   const hoveredRef = useRef(false);
   const hasOpenPromptRef = useRef(false);
@@ -261,8 +297,18 @@ export const OverlayStage: React.FC = () => {
 
     try {
       const plan = await window.sweepie.scanDesktop();
-      const defaultSelected = plan.actions.filter((a) => a.selected);
-      const trashIdeas = plan.actions.filter((a) => a.kind === 'trash-suggestion');
+      const sortUnchecked = settingsRef.current?.sortUncheckedTrashSuggestions ?? true;
+      const defaultSelected = plan.actions.filter(
+        (a) =>
+          a.selected ||
+          (sortUnchecked &&
+            a.kind === 'trash-suggestion' &&
+            !a.isDirectory &&
+            Boolean(a.targetPath))
+      );
+      const trashIdeas = plan.actions.filter(
+        (a) => a.kind === 'trash-suggestion' && !(sortUnchecked && !a.isDirectory && a.targetPath)
+      );
 
       if (defaultSelected.length === 0) {
         setBusyMode('none');
@@ -288,7 +334,9 @@ export const OverlayStage: React.FC = () => {
         setCharState('idle');
         setQuickScanPlan(plan);
         const dupes = defaultSelected.filter((a) => a.kind === 'duplicate').length;
-        const sorts = defaultSelected.filter((a) => a.kind === 'sort').length;
+        const sorts = defaultSelected.filter(
+          (a) => a.kind === 'sort' || a.kind === 'trash-suggestion'
+        ).length;
         const bits: string[] = [];
         if (sorts > 0) bits.push(`${sorts} to sort`);
         if (dupes > 0) bits.push(`${dupes} dupe${dupes === 1 ? '' : 's'}`);
@@ -362,21 +410,30 @@ export const OverlayStage: React.FC = () => {
       bunnyTimerRef.current = window.setTimeout(() => {
         if (isSweepingRef.current || !dustBunnyRef.current) return;
         const liveBunny = dustBunnyRef.current;
+        const isHarry = manifestRef.current.id === 'harry';
+        if (isHarry) setCharActivity('broom');
         setCharState('walk');
         targetRef.current = {
           x: Math.max(20, Math.min(window.innerWidth - 140, liveBunny.x - 36)),
           y: Math.max(40, Math.min(window.innerHeight - 145, liveBunny.y - 68)),
-          speedScale: 1.05,
+          speedScale: isHarry ? 1.25 : 1.05,
           onArrive: () => {
             if (isSweepingRef.current) return;
             setCharState('sweep');
             showBubble(pickSpeechLine(manifestRef.current, 'sweep'), 1600);
-            spawnBurst(posRef.current.x + 56, posRef.current.y + 84, 9, 'dust', [
-              '#ffffff',
-              '#e9d5ff',
-              '#fce7f3'
-            ]);
-            if (settingsRef.current?.soundEnabled) playSweepPop();
+            spawnBurst(
+              posRef.current.x + 56,
+              posRef.current.y + 84,
+              9,
+              isHarry ? 'sparkle' : 'dust',
+              isHarry
+                ? ['#fde047', '#f59e0b', '#dc2626', '#ffffff']
+                : ['#ffffff', '#e9d5ff', '#fce7f3']
+            );
+            if (settingsRef.current?.soundEnabled) {
+              if (isHarry) playBroomWhoosh();
+              else playSweepPop();
+            }
 
             bunnyTimerRef.current = window.setTimeout(() => {
               if (dustBunnyRef.current) {
@@ -393,8 +450,9 @@ export const OverlayStage: React.FC = () => {
               bunnyTimerRef.current = window.setTimeout(() => {
                 clearDustBunny();
                 if (!isSweepingRef.current) {
+                  setCharActivity('normal');
                   setCharState('celebrate');
-                  showBubble('Got it! Spotless~ ✨', 2000);
+                  showBubble(isHarry ? 'Mischief managed! ⚡✨' : 'Got it! Spotless~ ✨', 2000);
                   idleTimerRef.current = window.setTimeout(() => {
                     if (isSweepingRef.current || dragRef.current.dragging) return;
                     // Stroll gently back to home spot
@@ -491,14 +549,20 @@ export const OverlayStage: React.FC = () => {
       }
       if (cmd.type === 'set-character' && cmd.characterId) {
         setCharacterId(cmd.characterId);
+        magicSpellRef.current = null;
+        setMagicSpell(null);
+        setCharActivity('normal');
         void window.sweepie.listCustomCharacters().then(setCustomChars);
         lastActiveAtRef.current = performance.now();
-        spawnBurst(posRef.current.x + 56, posRef.current.y + 56, 10, 'sparkle', [
-          '#f472b6',
-          '#fbbf24',
-          '#6ee7b7',
-          '#c084fc'
-        ]);
+        spawnBurst(
+          posRef.current.x + 56,
+          posRef.current.y + 56,
+          10,
+          'sparkle',
+          cmd.characterId === 'harry'
+            ? ['#dc2626', '#f59e0b', '#fde047', '#ffffff']
+            : ['#f472b6', '#fbbf24', '#6ee7b7', '#c084fc']
+        );
       }
       if (cmd.type === 'set-sandbox-icons') {
         setSandboxIcons(cmd.sandboxIcons ?? []);
@@ -561,12 +625,15 @@ export const OverlayStage: React.FC = () => {
       }
       if (cmd.type === 'start-sweep-step' && cmd.action) {
         const action: SweepAction = cmd.action;
+        const isHarry = manifestRef.current.id === 'harry';
         isSweepingRef.current = true;
         setBusyMode('sweeping');
         setQuickScanPlan(null);
         setShowArrangePrompt(false);
         clearIdleTimers();
         clearDustBunny();
+        magicSpellRef.current = null;
+        setMagicSpell(null);
         lastActiveAtRef.current = performance.now();
 
         const fallbackX =
@@ -580,10 +647,16 @@ export const OverlayStage: React.FC = () => {
         const clampedY = Math.max(4, Math.min(window.innerHeight - 130, rawY));
 
         setActiveTargetPath(action.sourcePath);
+        setCharActivity(isHarry ? 'broom' : 'normal');
         setCharState('walk');
 
-        const line =
-          action.kind === 'duplicate'
+        const line = isHarry
+          ? action.kind === 'duplicate'
+            ? `Evanesco duplicate "${action.fileName}"! ⚡`
+            : action.kind === 'sort'
+              ? `Nimbus express to ${action.category ?? 'folder'}! 🧹✨`
+              : `Scourgify "${action.fileName}"~ ⚡`
+          : action.kind === 'duplicate'
             ? `Ooh, duplicate "${action.fileName}"!`
             : action.kind === 'sort'
               ? `Filing into ${action.category ?? 'folder'} ✨`
@@ -593,21 +666,32 @@ export const OverlayStage: React.FC = () => {
         targetRef.current = {
           x: clampedX,
           y: clampedY,
+          speedScale: isHarry ? 1.28 : 1,
           actionId: action.id,
           onArrive: () => {
             setCharState('sweep');
-            spawnBurst(clampedX + 58, clampedY + 86, 10, 'dust', [
-              '#fde68a',
-              '#fbcfe8',
-              '#e9d5ff',
-              '#ffffff'
-            ]);
-            spawnBurst(clampedX + 58, clampedY + 54, 7, 'sparkle', [
-              '#fbbf24',
-              '#34d399',
-              '#f472b6'
-            ]);
-            if (settingsRef.current?.soundEnabled) playSweepPop();
+            spawnBurst(
+              clampedX + 58,
+              clampedY + 86,
+              10,
+              isHarry ? 'sparkle' : 'dust',
+              isHarry
+                ? ['#fde047', '#f59e0b', '#dc2626', '#ffffff']
+                : ['#fde68a', '#fbcfe8', '#e9d5ff', '#ffffff']
+            );
+            spawnBurst(
+              clampedX + 58,
+              clampedY + 54,
+              8,
+              'sparkle',
+              isHarry
+                ? ['#fde047', '#dc2626', '#fb923c']
+                : ['#fbbf24', '#34d399', '#f472b6']
+            );
+            if (settingsRef.current?.soundEnabled) {
+              if (isHarry) playBroomWhoosh();
+              else playSweepPop();
+            }
             window.sweepie.notifyArrivedAtIcon(action.id);
           }
         };
@@ -615,13 +699,25 @@ export const OverlayStage: React.FC = () => {
       if (cmd.type === 'action-completed' && cmd.action) {
         const cx = posRef.current.x + 58;
         const cy = posRef.current.y + 58;
-        spawnBurst(cx, cy, 12, 'sparkle', ['#34d399', '#fbbf24', '#f472b6', '#c084fc']);
+        const isHarry = manifestRef.current.id === 'harry';
+        spawnBurst(
+          cx,
+          cy,
+          12,
+          'sparkle',
+          isHarry
+            ? ['#fde047', '#f59e0b', '#dc2626', '#ffffff']
+            : ['#34d399', '#fbbf24', '#f472b6', '#c084fc']
+        );
         setActiveTargetPath(null);
       }
       if (cmd.type === 'sweep-finished') {
         isSweepingRef.current = false;
         setBusyMode('none');
         targetRef.current = null;
+        magicSpellRef.current = null;
+        setMagicSpell(null);
+        setCharActivity('normal');
         setActiveTargetPath(null);
         lastActiveAtRef.current = performance.now();
         nextPatrolAtRef.current = performance.now() + 14_000;
@@ -633,14 +729,15 @@ export const OverlayStage: React.FC = () => {
           setShowArrangePrompt(true);
         }
         if (settingsRef.current?.soundEnabled) playCelebrateChime();
-        spawnBurst(posRef.current.x + 58, posRef.current.y + 42, 26, 'confetti', [
-          '#f472b6',
-          '#fbbf24',
-          '#34d399',
-          '#a78bfa',
-          '#fb923c',
-          '#38bdf8'
-        ]);
+        spawnBurst(
+          posRef.current.x + 58,
+          posRef.current.y + 42,
+          26,
+          'confetti',
+          manifestRef.current.id === 'harry'
+            ? ['#dc2626', '#f59e0b', '#fde047', '#b91c1c', '#ffffff']
+            : ['#f472b6', '#fbbf24', '#34d399', '#a78bfa', '#fb923c', '#38bdf8']
+        );
         idleTimerRef.current = window.setTimeout(() => {
           if (!isSweepingRef.current) {
             setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
@@ -650,15 +747,117 @@ export const OverlayStage: React.FC = () => {
       if (cmd.type === 'dismiss-arrange-prompt') {
         setShowArrangePrompt(false);
         setArrangingIcons(false);
+        magicSpellRef.current = null;
+        setMagicSpell(null);
+        setCharActivity('normal');
       }
       if (cmd.type === 'arrange-step' && cmd.arrangeStep) {
         const step = cmd.arrangeStep;
+        const isHarry = manifestRef.current.id === 'harry';
         isSweepingRef.current = true;
         setShowArrangePrompt(false);
         setArrangingIcons(true);
         clearIdleTimers();
         clearDustBunny();
         lastActiveAtRef.current = performance.now();
+
+        if (isHarry) {
+          // Harry Potter lines up individual folders/icons by casting a Wingardium Leviosa wand spell!
+          const fromCx = Math.max(24, Math.min(window.innerWidth - 40, step.fromPos.x + 36));
+          const fromCy = Math.max(28, Math.min(window.innerHeight - 40, step.fromPos.y + 30));
+          const toCx = Math.max(24, Math.min(window.innerWidth - 40, step.toPos.x + 36));
+          const toCy = Math.max(28, Math.min(window.innerHeight - 40, step.toPos.y + 30));
+
+          const startWandSpell = () => {
+            const harryCenterX = posRef.current.x + 59;
+            const nextFacing: 'left' | 'right' = fromCx < harryCenterX ? 'left' : 'right';
+            setFacing(nextFacing);
+            facingRef.current = nextFacing;
+            setCharActivity('cast');
+            setCharState('sweep');
+            setActiveTargetPath(step.filePath);
+            setCarriedLabel(null);
+
+            const spellLines = [
+              `Wingardium Leviosa! ✨`,
+              `Locomotor "${step.fileName}"! 🪄`,
+              `Swish & flick "${step.fileName}"~ ⚡`,
+              `Accio neat column! 🪄`
+            ];
+            showBubble(spellLines[Math.floor(Math.random() * spellLines.length)], 3200);
+            if (settingsRef.current?.soundEnabled) playMagicCast();
+
+            const speed = settingsRef.current?.animationSpeed ?? 'normal';
+            const duration = speed === 'zippy' ? 0.56 : speed === 'cozy' ? 1.05 : 0.78;
+            const wandX = posRef.current.x + (nextFacing === 'left' ? 18 : 100);
+            const wandY = posRef.current.y + 56;
+
+            // Small wand-tip launch sparkle pop as the spell bolt shoots out
+            spawnBurst(wandX, wandY, 7, 'sparkle', ['#ffffff', '#fde047', '#38bdf8']);
+
+            const spell: ActiveMagicSpell = {
+              stepId: step.stepId,
+              fileName: step.fileName,
+              phase: 'spark',
+              fromX: fromCx,
+              fromY: fromCy,
+              toX: toCx,
+              toY: toCy,
+              orbX: fromCx,
+              orbY: fromCy,
+              sparkX: wandX,
+              sparkY: wandY,
+              sparkTrail: [{ x: wandX, y: wandY }],
+              wandX,
+              wandY,
+              hitTriggered: false,
+              elapsed: 0,
+              duration,
+              onComplete: () => {
+                setActiveTargetPath(null);
+                spawnBurst(toCx, toCy, 14, 'sparkle', [
+                  '#fde047',
+                  '#f59e0b',
+                  '#dc2626',
+                  '#38bdf8',
+                  '#ffffff'
+                ]);
+                if (settingsRef.current?.soundEnabled) playSweepPop();
+                window.sweepie.notifyArrivedAtIcon(step.stepId);
+              }
+            };
+            magicSpellRef.current = spell;
+            setMagicSpell(spell);
+          };
+
+          // Stand at a clean casting vantage point if Harry is overlapping the icon or very far away
+          const midX = (fromCx + toCx) / 2;
+          const midY = (fromCy + toCy) / 2;
+          const curDist = Math.hypot(posRef.current.x + 59 - midX, posRef.current.y + 59 - midY);
+          const overlapsIcon =
+            Math.hypot(posRef.current.x + 59 - fromCx, posRef.current.y + 59 - fromCy) < 88 ||
+            Math.hypot(posRef.current.x + 59 - toCx, posRef.current.y + 59 - toCy) < 88;
+
+          if (overlapsIcon || curDist > 420) {
+            const preferRight = midX < window.innerWidth * 0.55;
+            const vantageX = Math.max(
+              24,
+              Math.min(window.innerWidth - 150, midX + (preferRight ? 185 : -245))
+            );
+            const vantageY = Math.max(40, Math.min(window.innerHeight - 150, midY - 30));
+            setCharActivity('normal');
+            setCharState('walk');
+            targetRef.current = {
+              x: vantageX,
+              y: vantageY,
+              speedScale: 1.4,
+              onArrive: startWandSpell
+            };
+          } else {
+            startWandSpell();
+          }
+          return;
+        }
 
         const pickX = Math.max(16, Math.min(window.innerWidth - 140, step.fromPos.x - 16));
         const pickY = Math.max(24, Math.min(window.innerHeight - 140, step.fromPos.y - 14));
@@ -707,18 +906,29 @@ export const OverlayStage: React.FC = () => {
         setShowArrangePrompt(false);
         setArrangingIcons(false);
         setCarriedLabel(null);
+        magicSpellRef.current = null;
+        setMagicSpell(null);
+        setCharActivity('normal');
         setActiveTargetPath(null);
         lastActiveAtRef.current = performance.now();
         setCharState('celebrate');
-        showBubble(cmd.summaryText || 'All lined up nice & neat! ✨', 3800);
+        showBubble(
+          cmd.summaryText ||
+            (manifestRef.current.id === 'harry'
+              ? 'Mischief managed! Every folder aligned! ⚡✨'
+              : 'All lined up nice & neat! ✨'),
+          3800
+        );
         if (settingsRef.current?.soundEnabled) playCelebrateChime();
-        spawnBurst(posRef.current.x + 58, posRef.current.y + 44, 24, 'confetti', [
-          '#34d399',
-          '#fbbf24',
-          '#f472b6',
-          '#38bdf8',
-          '#a78bfa'
-        ]);
+        spawnBurst(
+          posRef.current.x + 58,
+          posRef.current.y + 44,
+          24,
+          'confetti',
+          manifestRef.current.id === 'harry'
+            ? ['#dc2626', '#f59e0b', '#fde047', '#ffffff']
+            : ['#34d399', '#fbbf24', '#f472b6', '#38bdf8', '#a78bfa']
+        );
         idleTimerRef.current = window.setTimeout(() => {
           if (!isSweepingRef.current) {
             setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
@@ -753,6 +963,9 @@ export const OverlayStage: React.FC = () => {
         setBusyMode('none');
         setQuickScanPlan(null);
         targetRef.current = null;
+        magicSpellRef.current = null;
+        setMagicSpell(null);
+        setCharActivity('normal');
         setActiveTargetPath(null);
         lastActiveAtRef.current = performance.now();
         setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
@@ -943,12 +1156,103 @@ export const OverlayStage: React.FC = () => {
 
           dustCooldown -= dt;
           if (dustCooldown <= 0 && (target.speedScale ?? 1) >= 0.7) {
-            dustCooldown = 0.14;
-            spawnBurst(posRef.current.x + 56, posRef.current.y + 98, 2, 'dust', [
+            const onBroom = charActivityRef.current === 'broom';
+            dustCooldown = onBroom ? 0.08 : 0.14;
+            spawnBurst(
+              posRef.current.x + (onBroom ? (facingRef.current === 'left' ? 98 : 20) : 56),
+              posRef.current.y + (onBroom ? 78 : 98),
+              onBroom ? 2 : 2,
+              onBroom ? 'sparkle' : 'dust',
+              onBroom
+                ? ['#fde047', '#f59e0b', '#dc2626', '#ffffff']
+                : ['#ffffff', '#fce7f3', '#fef3c7']
+            );
+          }
+        }
+      }
+
+      // Advance Harry's live wand spark projectile + Wingardium Leviosa glide at 60fps
+      if (magicSpellRef.current) {
+        const sp = magicSpellRef.current;
+        const nextElapsed = sp.elapsed + dt;
+        const rawT = Math.min(1, nextElapsed / sp.duration);
+        const SPARK_SPLIT = 0.36;
+
+        const harryCenterX = posRef.current.x + 59;
+
+        if (rawT < SPARK_SPLIT) {
+          // Phase 1: Crisp glowing star spark shoots briskly out of Harry's wand to the folder!
+          const sparkT = rawT / SPARK_SPLIT;
+          const easedSpark = 1 - Math.pow(1 - sparkT, 2);
+          const flickArc = Math.sin(Math.PI * sparkT) * 26;
+          const sparkX = sp.wandX + (sp.fromX - sp.wandX) * easedSpark;
+          const sparkY = sp.wandY + (sp.fromY - sp.wandY) * easedSpark - flickArc;
+          const nextTrail = [{ x: sparkX, y: sparkY }, ...sp.sparkTrail].slice(0, 5);
+
+          dustCooldown -= dt;
+          if (dustCooldown <= 0) {
+            dustCooldown = 0.045;
+            spawnBurst(sparkX, sparkY, 2, 'sparkle', ['#ffffff', '#fde047', '#38bdf8', '#f59e0b']);
+          }
+
+          const updated: ActiveMagicSpell = {
+            ...sp,
+            phase: 'spark',
+            elapsed: nextElapsed,
+            sparkX,
+            sparkY,
+            sparkTrail: nextTrail
+          };
+          magicSpellRef.current = updated;
+          setMagicSpell(updated);
+        } else {
+          // Phase 2: Spark hits the folder -> impact starburst -> folder levitates cleanly to its slot!
+          let hitTriggered = sp.hitTriggered;
+          if (!hitTriggered) {
+            hitTriggered = true;
+            spawnBurst(sp.fromX, sp.fromY, 12, 'sparkle', [
               '#ffffff',
-              '#fce7f3',
-              '#fef3c7'
+              '#fde047',
+              '#38bdf8',
+              '#f59e0b'
             ]);
+          }
+
+          const levT = Math.min(1, (rawT - SPARK_SPLIT) / (1 - SPARK_SPLIT));
+          const easedT =
+            levT < 0.5 ? 4 * levT * levT * levT : 1 - Math.pow(-2 * levT + 2, 3) / 2;
+          const arcLift = Math.sin(Math.PI * levT) * 52;
+          const orbX = sp.fromX + (sp.toX - sp.fromX) * easedT;
+          const orbY = sp.fromY + (sp.toY - sp.fromY) * easedT - arcLift;
+
+          const desiredFacing: 'left' | 'right' = orbX < harryCenterX ? 'left' : 'right';
+          if (desiredFacing !== facingRef.current) {
+            facingRef.current = desiredFacing;
+            setFacing(desiredFacing);
+          }
+
+          dustCooldown -= dt;
+          if (dustCooldown <= 0) {
+            dustCooldown = 0.08;
+            spawnBurst(orbX, orbY, 2, 'sparkle', ['#fde047', '#38bdf8', '#f59e0b', '#ffffff']);
+          }
+
+          if (rawT >= 1) {
+            const doneCb = sp.onComplete;
+            magicSpellRef.current = null;
+            setMagicSpell(null);
+            doneCb();
+          } else {
+            const updated: ActiveMagicSpell = {
+              ...sp,
+              phase: 'levitate',
+              hitTriggered,
+              elapsed: nextElapsed,
+              orbX,
+              orbY
+            };
+            magicSpellRef.current = updated;
+            setMagicSpell(updated);
           }
         }
       }
@@ -1157,6 +1461,71 @@ export const OverlayStage: React.FC = () => {
       {/* Drifting Mini Pixel Dust Bunny */}
       {dustBunny && <PixelDustBunny bunny={dustBunny} />}
 
+      {/* Live Wand Spark Projectile & Levitating Folder Orb (Harry Potter Arrange Mode) */}
+      {magicSpell && (
+        <>
+          <svg className="magic-spell-layer" aria-hidden="true">
+            {magicSpell.phase === 'spark' ? (
+              <g>
+                {/* Twinkling comet trail of tiny shrinking star sparks behind the projectile */}
+                {magicSpell.sparkTrail.slice(1).map((pt, idx) => {
+                  const r = Math.max(2, 6 - idx * 1.1);
+                  const opacity = Math.max(0.2, 0.85 - idx * 0.18);
+                  return (
+                    <circle
+                      key={idx}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={r}
+                      fill={idx % 2 === 0 ? '#fde047' : '#38bdf8'}
+                      opacity={opacity}
+                    />
+                  );
+                })}
+                {/* Bright 4-point glowing star spark shooting from Harry's wand */}
+                <g transform={`translate(${magicSpell.sparkX}, ${magicSpell.sparkY})`}>
+                  <circle r="13" fill="#fde047" opacity="0.32" />
+                  <circle r="7.5" fill="#38bdf8" opacity="0.5" />
+                  <path
+                    d="M0 -13 L3 -3 L13 0 L3 3 L0 13 L-3 3 L-13 0 L-3 -3 Z"
+                    fill="#ffffff"
+                    stroke="#fde047"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                  <circle r="3" fill="#ffffff" />
+                </g>
+              </g>
+            ) : (
+              /* Shimmering Wingardium Leviosa halo around the floating folder */
+              <g transform={`translate(${magicSpell.orbX}, ${magicSpell.orbY})`}>
+                <circle
+                  r="28"
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth="2.4"
+                  strokeDasharray="6 6"
+                  opacity="0.88"
+                />
+                <circle r="20" fill="#38bdf8" opacity="0.18" />
+              </g>
+            )}
+          </svg>
+          {magicSpell.phase === 'levitate' && (
+            <div
+              className="magic-levitated-orb"
+              style={{
+                transform: `translate3d(${Math.round(magicSpell.orbX - 42)}px, ${Math.round(magicSpell.orbY - 22)}px, 0)`
+              }}
+            >
+              <span>
+                {getIconEmoji(magicSpell.fileName)} {magicSpell.fileName}
+              </span>
+            </div>
+          )}
+        </>
+      )}
+
       {/* Particle FX */}
       <ParticlesLayer particles={particles} />
 
@@ -1202,6 +1571,7 @@ export const OverlayStage: React.FC = () => {
             facing={facing}
             size={118}
             isHovered={hovered}
+            activity={activeManifest.id === 'harry' ? charActivity : 'normal'}
           />
         </div>
 
@@ -1222,7 +1592,18 @@ export const OverlayStage: React.FC = () => {
           ) : arrangingIcons ? null : quickScanPlan ? (
             <div className="arrange-prompt-card">
               <div className="arrange-prompt-text">
-                Sweep {quickScanPlan.actions.filter((a) => a.selected).length} item(s)? ✨
+                Sweep{' '}
+                {
+                  quickScanPlan.actions.filter(
+                    (a) =>
+                      a.selected ||
+                      ((settings?.sortUncheckedTrashSuggestions ?? true) &&
+                        a.kind === 'trash-suggestion' &&
+                        !a.isDirectory &&
+                        Boolean(a.targetPath))
+                  ).length
+                }{' '}
+                item(s)? ✨
               </div>
               <div className="arrange-prompt-actions">
                 <button
@@ -1266,9 +1647,14 @@ export const OverlayStage: React.FC = () => {
                   className="arrange-yes-btn"
                   disabled={arrangingIcons}
                   onClick={() => {
+                    const isHarry = activeManifest.id === 'harry';
                     setArrangingIcons(true);
+                    setCharActivity(isHarry ? 'cast' : 'normal');
                     setCharState('sweep');
-                    if (settingsRef.current?.soundEnabled) playSweepPop();
+                    if (settingsRef.current?.soundEnabled) {
+                      if (isHarry) playMagicCast();
+                      else playSweepPop();
+                    }
                     void window.sweepie.arrangeDesktopIcons();
                   }}
                 >
@@ -1313,7 +1699,7 @@ export const OverlayStage: React.FC = () => {
                   className="pill-action"
                   disabled={busyMode !== 'none'}
                   onClick={() => void window.sweepie.cycleCharacter()}
-                  title="Switch companion (Mochi / Neko / Dexter)"
+                  title="Switch companion (Harry / Mochi / Neko / Dexter)"
                 >
                   🐾
                 </button>

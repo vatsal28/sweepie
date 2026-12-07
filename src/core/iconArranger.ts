@@ -5,6 +5,10 @@ import type { DesktopIconPoint, SavedIconPosition } from './types';
 export interface ArrangeLayoutOptions {
   icons: DesktopIconPoint[];
   workAreaHeightPx: number;
+  defaultOriginX?: number;
+  defaultOriginY?: number;
+  minOriginX?: number;
+  minOriginY?: number;
   isDirectoryLookup?: (filePath: string) => Promise<boolean>;
 }
 
@@ -14,7 +18,7 @@ interface ClassifiedIcon {
 }
 
 function isSystemShellIcon(filePath: string): boolean {
-  return filePath.startsWith('::{');
+  return filePath.startsWith('::{') || filePath.startsWith('/Volumes/');
 }
 
 async function defaultIsDirectory(filePath: string): Promise<boolean> {
@@ -43,6 +47,10 @@ export async function computeNeatIconLayout(
   const {
     icons,
     workAreaHeightPx,
+    defaultOriginX = 20,
+    defaultOriginY = 2,
+    minOriginX = 0,
+    minOriginY = 0,
     isDirectoryLookup = defaultIsDirectory
   } = options;
 
@@ -53,10 +61,10 @@ export async function computeNeatIconLayout(
     let groupOrder = 3;
     if (isSystemShellIcon(icon.filePath)) {
       groupOrder = 0;
-    } else if (await isDirectoryLookup(icon.filePath)) {
-      groupOrder = 1;
     } else if (isShortcutFile(icon.fileName)) {
       groupOrder = 2;
+    } else if (await isDirectoryLookup(icon.filePath)) {
+      groupOrder = 1;
     }
     classified.push({ icon, groupOrder });
   }
@@ -77,13 +85,19 @@ export async function computeNeatIconLayout(
 
   const validRawX = icons
     .map((i) => i.rawX ?? i.x)
-    .filter((v) => Number.isFinite(v) && v >= 0 && v < spacingX);
+    .filter((v) => Number.isFinite(v) && v >= minOriginX && v < minOriginX + spacingX);
   const validRawY = icons
     .map((i) => i.rawY ?? i.y)
-    .filter((v) => Number.isFinite(v) && v >= 0 && v < spacingY);
+    .filter((v) => Number.isFinite(v) && v >= minOriginY && v < minOriginY + spacingY);
 
-  const originX = validRawX.length > 0 ? Math.min(...validRawX) : 20;
-  const originY = validRawY.length > 0 ? Math.min(...validRawY) : 2;
+  const originX = Math.max(
+    minOriginX,
+    validRawX.length > 0 ? Math.min(...validRawX) : defaultOriginX
+  );
+  const originY = Math.max(
+    minOriginY,
+    validRawY.length > 0 ? Math.min(...validRawY) : defaultOriginY
+  );
 
   const usableHeight = Math.max(spacingY * 4, workAreaHeightPx - originY - 20);
   const maxRows = Math.max(4, Math.floor(usableHeight / spacingY));

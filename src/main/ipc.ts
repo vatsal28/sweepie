@@ -1,7 +1,9 @@
 import { app, ipcMain, screen, shell } from 'electron';
 import { exec } from 'node:child_process';
+import crypto from 'node:crypto';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {
   getCustomCharactersDir,
@@ -17,7 +19,8 @@ import {
   ensureSandboxDesktop,
   resetSandboxDesktop
 } from '../core/sandbox';
-import { scanDesktop } from '../core/scanner';
+import { matchesIgnorePattern, scanDesktop } from '../core/scanner';
+import { isTemporaryDownloadFile, planSortTarget } from '../core/sorter';
 import { listUndoSessions, undoSession } from '../core/undoJournal';
 import type {
   DesktopIconPoint,
@@ -30,11 +33,12 @@ import type {
 import { loadCustomCharacterPacks } from '../platform/customCharacters';
 import {
   createDesktopPositionSession,
-  getWindowsDesktopIcons,
-  restoreFromWindowsRecycleBin,
-  restoreWindowsDesktopIconPositions
-} from '../platform/windowsIcons';
-import type { AppWindows } from './windows';
+  getDesktopIcons,
+  restoreDesktopIconPositions,
+  restoreFromSystemTrash,
+  trashDesktopItem
+} from '../platform/desktopBridge';
+import { focusPanelWindow, type AppWindows } from './windows';
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -64,8 +68,9 @@ export function registerIpcHandlers(windows: AppWindows): {
   let desktopWatcher: fsSync.FSWatcher | null = null;
   let knownFiles = new Set<string>();
   let suppressWatcherUntil = 0;
-  let pendingWatchTimer: NodeJS.Timeout | null = null;
-  let pendingWatchFile: string | null = null;
+  const pendingWatchTimers = new Map<string, NodeJS.Timeout>();
+  const autoSortQueue: string[] = [];
+  let isAutoSorting = false;
 
   const sendToOverlay = (cmd: OverlayCommand) => {
     if (!windows.overlay.isDestroyed()) {
@@ -115,26 +120,275 @@ export function registerIpcHandlers(windows: AppWindows): {
     return icons;
   };
 
+  const toOverlayDip = (pt: { x: number; y: number }): { x: number; y: number } => {
+    const origin = screen.getPrimaryDisplay().workArea;
+    if (process.platform === 'darwin') {
+      // Finder desktopPosition() already returns global logical screen points (DIPs)
+      return { x: Math.round(pt.x - origin.x), y: Math.round(pt.y - origin.y) };
+    }
+    try {
+      const dip = screen.screenToDipPoint(pt);
+      return { x: Math.round(dip.x - origin.x), y: Math.round(dip.y - origin.y) };
+    } catch {
+      const disp = screen.getPrimaryDisplay();
+      const sf = disp.scaleFactor || 1;
+      return {
+        x: Math.round(pt.x / sf - disp.workArea.x),
+        y: Math.round(pt.y / sf - disp.workArea.y)
+      };
+    }
+  };
+
   const queryRealIconPos = async (filePath: string): Promise<{ x: number; y: number } | undefined> => {
-    const icons = await getWindowsDesktopIcons((pt) => {
-      try {
-        const dip = screen.screenToDipPoint(pt);
-        const origin = screen.getPrimaryDisplay().workArea;
-        return { x: dip.x - origin.x, y: dip.y - origin.y };
-      } catch {
-        return pt;
-      }
-    });
+    const icons = await getDesktopIcons(toOverlayDip);
     const targetLower = path.resolve(filePath).toLowerCase();
     const match = icons.find((i) => path.resolve(i.filePath).toLowerCase() === targetLower);
     return match ? { x: match.x, y: match.y } : undefined;
   };
 
-  const stopDesktopWatcher = () => {
-    if (pendingWatchTimer) {
-      clearTimeout(pendingWatchTimer);
-      pendingWatchTimer = null;
+  const waitForOverlayArrival = (actionId: string, timeoutMs: number): Promise<void> => {
+    return new Promise((resolve) => {
+      if (windows.overlay.isDestroyed()) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        if (arrivalWaiter?.actionId === actionId) {
+          arrivalWaiter = null;
+        }
+        resolve();
+      }, timeoutMs);
+
+      arrivalWaiter = {
+        actionId,
+        resolve: () => {
+          clearTimeout(timer);
+          arrivalWaiter = null;
+          resolve();
+        }
+      };
+    });
+  };
+
+  const waitUntilFileStable = async (fullPath: string): Promise<fsSync.Stats | null> => {
+    let prevSize = -1;
+    let prevMtime = -1;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      try {
+        const st = await fs.lstat(fullPath);
+        if (st.isSymbolicLink() || st.isDirectory()) return null;
+        if (attempt > 0 && st.size === prevSize && st.mtimeMs === prevMtime) {
+          return st;
+        }
+        prevSize = st.size;
+        prevMtime = st.mtimeMs;
+      } catch {
+        return null;
+      }
+      await delay(attempt === 0 ? 750 : 650);
     }
+    try {
+      const finalSt = await fs.lstat(fullPath);
+      return finalSt.isSymbolicLink() || finalSt.isDirectory() ? null : finalSt;
+    } catch {
+      return null;
+    }
+  };
+
+  const drainAutoSortQueue = async () => {
+    if (isAutoSorting) return;
+    isAutoSorting = true;
+    try {
+      while (autoSortQueue.length > 0) {
+        // Wait politely if a manual sweep is currently running
+        while (activeAbort !== null) {
+          await delay(400);
+        }
+
+        const currentSettings = await loadSettings();
+        if (
+          !currentSettings.autoSortNewFiles ||
+          !currentSettings.clutterWatchdog ||
+          currentSettings.quietMode
+        ) {
+          autoSortQueue.length = 0;
+          break;
+        }
+
+        const rootDir = await getActiveRootDir(currentSettings);
+        const batchPaths = autoSortQueue.splice(0, autoSortQueue.length);
+        const reservedTargets = new Set<string>();
+        const actions: SweepAction[] = [];
+
+        // Brief pause so macOS Finder / Windows Explorer registers newly dropped icons
+        await delay(350);
+
+        const liveIcons =
+          currentSettings.mode === 'sandbox'
+            ? await refreshSandboxIcons()
+            : await getDesktopIcons(toOverlayDip);
+        const byFullPath = new Map(
+          liveIcons.map((i) => [path.resolve(i.filePath).toLowerCase(), i])
+        );
+        const byName = new Map(liveIcons.map((i) => [i.fileName.toLowerCase(), i]));
+
+        for (const filePath of batchPaths) {
+          const fileName = path.basename(filePath);
+          if (
+            PROTECTED_NAMES.has(fileName.toLowerCase()) ||
+            isTemporaryDownloadFile(fileName) ||
+            matchesIgnorePattern(fileName, currentSettings.ignorePatterns)
+          ) {
+            continue;
+          }
+          let st: fsSync.Stats;
+          try {
+            st = await fs.lstat(filePath);
+            if (st.isSymbolicLink() || st.isDirectory()) continue;
+          } catch {
+            continue;
+          }
+
+          const planned = planSortTarget(
+            {
+              fullPath: filePath,
+              name: fileName,
+              isDirectory: false,
+              sizeBytes: st.size,
+              mtimeMs: st.mtimeMs,
+              birthtimeMs: st.birthtimeMs
+            },
+            rootDir,
+            currentSettings,
+            reservedTargets
+          );
+          if (!planned) continue;
+
+          const iconMatch =
+            byFullPath.get(path.resolve(filePath).toLowerCase()) ??
+            byName.get(fileName.toLowerCase());
+
+          actions.push({
+            id: `auto-${crypto.randomBytes(4).toString('hex')}`,
+            kind: 'sort',
+            sourcePath: filePath,
+            fileName,
+            isDirectory: false,
+            targetPath: planned.targetPath,
+            category: planned.category,
+            reason: planned.isFallback
+              ? `Auto-sorted unsure file into "${planned.category}"`
+              : `Auto-sorted into "${planned.category}"`,
+            sizeBytes: st.size,
+            selected: true,
+            iconPos: iconMatch ? { x: iconMatch.x, y: iconMatch.y } : undefined
+          });
+        }
+
+        if (actions.length === 0) continue;
+
+        activeAbort = new AbortController();
+        const signal = activeAbort.signal;
+        const sweepPauseMs = getSweepPauseMs(currentSettings.animationSpeed);
+        suppressWatcherUntil = Date.now() + 4000;
+
+        const session = await executeSweepActions({
+          rootDir,
+          isSandbox: currentSettings.mode === 'sandbox',
+          actions,
+          signal,
+          trashFn: async (filePath) => {
+            return trashDesktopItem(filePath, (targetPath) => shell.trashItem(targetPath));
+          },
+          onBeforeAction: async (action, idx, total) => {
+            sendProgress({
+              phase: 'walking',
+              currentIndex: idx,
+              total,
+              action
+            });
+            sendToOverlay({
+              type: 'start-sweep-step',
+              action,
+              stepIndex: idx,
+              totalSteps: total
+            });
+
+            await waitForOverlayArrival(action.id, 4200);
+            if (signal.aborted) return;
+
+            sendProgress({
+              phase: 'sweeping',
+              currentIndex: idx,
+              total,
+              action
+            });
+            await delay(sweepPauseMs);
+          },
+          onAfterAction: async (action, record, idx, total) => {
+            sendToOverlay({
+              type: 'action-completed',
+              action,
+              success: record.status !== 'failed'
+            });
+            sendProgress({
+              phase: 'completed',
+              currentIndex: idx + 1,
+              total,
+              action
+            });
+            await delay(140);
+          }
+        });
+
+        const wasCancelled = signal.aborted;
+        activeAbort = null;
+        suppressWatcherUntil = Date.now() + 2500;
+
+        // Update knownFiles so our own folder creation & file moves don't re-trigger
+        try {
+          const fresh = await fs.readdir(rootDir);
+          knownFiles = new Set(fresh.map((n) => n.toLowerCase()));
+        } catch {
+          // ignore
+        }
+
+        if (currentSettings.mode === 'sandbox') {
+          await refreshSandboxIcons();
+        }
+        notifyPanelDesktopChanged('auto-sort');
+
+        const movedRecords = session.records.filter((r) => r.status === 'moved');
+        if (wasCancelled) {
+          sendToOverlay({ type: 'reset-idle' });
+        } else if (movedRecords.length > 0) {
+          const singleAction = actions.length === 1 ? actions[0] : null;
+          const summary = singleAction
+            ? `Auto-sorted "${singleAction.fileName}" → ${singleAction.category} ✨`
+            : `Auto-sorted ${movedRecords.length} new file${movedRecords.length === 1 ? '' : 's'}! ✨`;
+          sendToOverlay({
+            type: 'sweep-finished',
+            promptArrange: false,
+            summaryText: summary
+          });
+          sendProgress({
+            phase: 'finished',
+            currentIndex: actions.length,
+            total: actions.length,
+            session
+          });
+        }
+      }
+    } finally {
+      isAutoSorting = false;
+    }
+  };
+
+  const stopDesktopWatcher = () => {
+    for (const timer of pendingWatchTimers.values()) {
+      clearTimeout(timer);
+    }
+    pendingWatchTimers.clear();
     if (desktopWatcher) {
       try {
         desktopWatcher.close();
@@ -162,55 +416,86 @@ export function registerIpcHandlers(windows: AppWindows): {
         if (!rawName) return;
         const fileName = rawName.toString();
         const lower = fileName.toLowerCase();
-        if (PROTECTED_NAMES.has(lower)) return;
-        if (Date.now() < suppressWatcherUntil || activeAbort !== null) return;
+        if (PROTECTED_NAMES.has(lower) || isTemporaryDownloadFile(fileName)) return;
+        if (Date.now() < suppressWatcherUntil) return;
 
-        // Debounce rapid bursts (e.g. browser downloads or screenshot save)
-        pendingWatchFile = fileName;
-        if (pendingWatchTimer) clearTimeout(pendingWatchTimer);
-        pendingWatchTimer = setTimeout(() => {
+        // Per-file debounce so simultaneous downloads never overwrite each other
+        const existingTimer = pendingWatchTimers.get(lower);
+        if (existingTimer) clearTimeout(existingTimer);
+
+        const timer = setTimeout(() => {
+          pendingWatchTimers.delete(lower);
           void (async () => {
-            const candidate = pendingWatchFile;
-            pendingWatchFile = null;
-            if (!candidate) return;
             const currentSettings = await loadSettings();
             if (
               !currentSettings.clutterWatchdog ||
               currentSettings.quietMode ||
-              Date.now() < suppressWatcherUntil ||
-              activeAbort !== null
+              Date.now() < suppressWatcherUntil
             ) {
               return;
             }
 
-            const fullPath = path.join(rootDir, candidate);
-            const key = candidate.toLowerCase();
-            try {
-              const st = await fs.lstat(fullPath);
-              if (knownFiles.has(key)) return;
-              knownFiles.add(key);
-              if (st.isSymbolicLink() || st.isDirectory()) return;
+            const fullPath = path.join(rootDir, fileName);
+            const key = lower;
+            if (knownFiles.has(key)) return;
 
-              let iconPos: { x: number; y: number } | undefined;
-              if (currentSettings.mode === 'sandbox') {
-                const icons = await refreshSandboxIcons();
-                const found = icons.find((i) => i.fileName.toLowerCase() === key);
-                if (found) iconPos = { x: found.x, y: found.y };
-              } else {
-                iconPos = await queryRealIconPos(fullPath);
-              }
-
-              notifyPanelDesktopChanged(candidate);
-              sendToOverlay({
-                type: 'clutter-spotted',
-                spottedFile: { fileName: candidate, filePath: fullPath, iconPos }
-              });
-            } catch {
-              // File was removed or transient; remove from known set
+            // Wait until downloads / file copies finish writing bytes cleanly
+            const stableStat = await waitUntilFileStable(fullPath);
+            if (!stableStat) {
               knownFiles.delete(key);
+              return;
             }
+            if (knownFiles.has(key)) return;
+            knownFiles.add(key);
+
+            if (matchesIgnorePattern(fileName, currentSettings.ignorePatterns)) {
+              return;
+            }
+
+            // Auto-detect rule & animate character sorting new downloaded/dropped files!
+            if (currentSettings.autoSortNewFiles) {
+              const planned = planSortTarget(
+                {
+                  fullPath,
+                  name: fileName,
+                  isDirectory: false,
+                  sizeBytes: stableStat.size,
+                  mtimeMs: stableStat.mtimeMs,
+                  birthtimeMs: stableStat.birthtimeMs
+                },
+                rootDir,
+                currentSettings,
+                new Set()
+              );
+
+              if (planned) {
+                if (!autoSortQueue.includes(fullPath)) {
+                  autoSortQueue.push(fullPath);
+                }
+                void drainAutoSortQueue();
+                return;
+              }
+            }
+
+            // Fallback gentle watchdog reaction when auto-sort is off or file is a protected shortcut
+            if (activeAbort !== null) return;
+            let iconPos: { x: number; y: number } | undefined;
+            if (currentSettings.mode === 'sandbox') {
+              const icons = await refreshSandboxIcons();
+              const found = icons.find((i) => i.fileName.toLowerCase() === key);
+              if (found) iconPos = { x: found.x, y: found.y };
+            } else {
+              iconPos = await queryRealIconPos(fullPath);
+            }
+
+            notifyPanelDesktopChanged(fileName);
+            sendToOverlay({
+              type: 'clutter-spotted',
+              spottedFile: { fileName, filePath: fullPath, iconPos }
+            });
           })();
-        }, 650);
+        }, 700);
+        pendingWatchTimers.set(lower, timer);
       });
     } catch {
       // Gracefully skip watching if directory is unavailable
@@ -218,30 +503,6 @@ export function registerIpcHandlers(windows: AppWindows): {
   };
 
   void startDesktopWatcher();
-
-  const waitForOverlayArrival = (actionId: string, timeoutMs: number): Promise<void> => {
-    return new Promise((resolve) => {
-      if (windows.overlay.isDestroyed()) {
-        resolve();
-        return;
-      }
-      const timer = setTimeout(() => {
-        if (arrivalWaiter?.actionId === actionId) {
-          arrivalWaiter = null;
-        }
-        resolve();
-      }, timeoutMs);
-
-      arrivalWaiter = {
-        actionId,
-        resolve: () => {
-          clearTimeout(timer);
-          arrivalWaiter = null;
-          resolve();
-        }
-      };
-    });
-  };
 
   ipcMain.on('sweepie:arrived-at-icon', (_event, actionId: string) => {
     if (arrivalWaiter && arrivalWaiter.actionId === actionId) {
@@ -256,23 +517,13 @@ export function registerIpcHandlers(windows: AppWindows): {
   });
 
   ipcMain.on('sweepie:open-panel', () => {
-    if (!windows.panel.isDestroyed()) {
-      if (windows.panel.isMinimized()) windows.panel.restore();
-      windows.panel.show();
-      windows.panel.setAlwaysOnTop(true);
-      windows.panel.focus();
-      windows.panel.setAlwaysOnTop(false);
-    }
+    focusPanelWindow(windows.panel);
   });
 
   ipcMain.on('sweepie:open-panel-if-hidden', () => {
     if (!windows.panel.isDestroyed()) {
       if (!windows.panel.isVisible() || windows.panel.isMinimized()) {
-        if (windows.panel.isMinimized()) windows.panel.restore();
-        windows.panel.show();
-        windows.panel.setAlwaysOnTop(true);
-        windows.panel.focus();
-        windows.panel.setAlwaysOnTop(false);
+        focusPanelWindow(windows.panel);
       }
     }
   });
@@ -325,15 +576,7 @@ export function registerIpcHandlers(windows: AppWindows): {
       sendToOverlay({ type: 'set-sandbox-icons', sandboxIcons: iconPoints });
     } else {
       sendToOverlay({ type: 'set-sandbox-icons', sandboxIcons: [] });
-      iconPoints = await getWindowsDesktopIcons((pt) => {
-        try {
-          const dip = screen.screenToDipPoint(pt);
-          const origin = screen.getPrimaryDisplay().workArea;
-          return { x: dip.x - origin.x, y: dip.y - origin.y };
-        } catch {
-          return pt;
-        }
-      });
+      iconPoints = await getDesktopIcons(toOverlayDip);
     }
 
     return scanDesktop({
@@ -347,7 +590,26 @@ export function registerIpcHandlers(windows: AppWindows): {
   ipcMain.handle('sweepie:execute-sweep', async (_event, actions: SweepAction[]) => {
     const settings = await loadSettings();
     const rootDir = await getActiveRootDir(settings);
-    const selected = actions.filter((a) => a.selected);
+    const selected: SweepAction[] = [];
+    for (const a of actions) {
+      if (a.selected) {
+        selected.push(a);
+      } else if (
+        settings.sortUncheckedTrashSuggestions &&
+        a.kind === 'trash-suggestion' &&
+        !a.isDirectory &&
+        a.targetPath &&
+        a.category
+      ) {
+        // User chose not to trash this file (e.g. large .mp4 or old .dmg) -> sort it into its folder instead of leaving it loose!
+        selected.push({
+          ...a,
+          kind: 'sort',
+          selected: true,
+          reason: `Kept & sorted into "${a.category}" folder`
+        });
+      }
+    }
 
     if (activeAbort) {
       activeAbort.abort();
@@ -363,27 +625,12 @@ export function registerIpcHandlers(windows: AppWindows): {
 
     const sweepPauseMs = getSweepPauseMs(settings.animationSpeed);
 
-    // Snapshot real Windows Desktop icon positions before touching files so Full Undo can restore layout,
+    // Snapshot real Desktop icon positions before touching files so Full Undo can restore layout,
     // and refresh every action's live iconPos in exact Electron Overlay DIP coordinates!
     let savedIconPositions: SavedIconPosition[] | undefined;
     let actionsWithLivePos = selected;
     if (settings.mode === 'real') {
-      const toOverlayDip = (pt: { x: number; y: number }) => {
-        try {
-          const dip = screen.screenToDipPoint(pt);
-          const origin = screen.getPrimaryDisplay().workArea;
-          return { x: Math.round(dip.x - origin.x), y: Math.round(dip.y - origin.y) };
-        } catch {
-          const disp = screen.getPrimaryDisplay();
-          const sf = disp.scaleFactor || 1;
-          return {
-            x: Math.round(pt.x / sf - disp.workArea.x),
-            y: Math.round(pt.y / sf - disp.workArea.y)
-          };
-        }
-      };
-
-      const currentIcons = await getWindowsDesktopIcons(toOverlayDip);
+      const currentIcons = await getDesktopIcons(toOverlayDip);
       if (currentIcons.length > 0) {
         savedIconPositions = currentIcons
           .filter((i) => typeof i.rawX === 'number' && typeof i.rawY === 'number')
@@ -416,7 +663,7 @@ export function registerIpcHandlers(windows: AppWindows): {
       savedIconPositions,
       signal,
       trashFn: async (filePath) => {
-        await shell.trashItem(filePath);
+        return trashDesktopItem(filePath, (targetPath) => shell.trashItem(targetPath));
       },
       onBeforeAction: async (action, idx, total) => {
         sendProgress({
@@ -505,16 +752,6 @@ export function registerIpcHandlers(windows: AppWindows): {
     sendToOverlay({ type: 'dismiss-arrange-prompt' });
     const settings = await loadSettings();
 
-    const toOverlayDip = (pt: { x: number; y: number }) => {
-      try {
-        const dip = screen.screenToDipPoint(pt);
-        const origin = screen.getPrimaryDisplay().workArea;
-        return { x: Math.round(dip.x - origin.x), y: Math.round(dip.y - origin.y) };
-      } catch {
-        return pt;
-      }
-    };
-
     if (settings.mode === 'sandbox') {
       const sandboxDir = await ensureSandboxDesktop(getSandboxDir());
       const workArea = getOverlayWorkArea();
@@ -568,16 +805,37 @@ export function registerIpcHandlers(windows: AppWindows): {
       return { arrangedCount: movedCount, autoArrange: false };
     }
 
-    // Real Windows Desktop: wait briefly for Explorer to show any newly created category folders
+    // Real Desktop: wait briefly for Finder/Explorer to show any newly created category folders
     await delay(250);
-    const icons = await getWindowsDesktopIcons(toOverlayDip);
+    const icons = await getDesktopIcons(toOverlayDip);
     if (icons.length === 0) {
+      sendToOverlay({
+        type: 'arrange-completed',
+        summaryText:
+          process.platform === 'darwin'
+            ? 'Allow Finder Automation in Privacy Settings to move real Desktop icons ✨'
+            : 'Could not read Desktop icon positions right now.'
+      });
       return { arrangedCount: 0, autoArrange: false };
     }
 
     const display = screen.getPrimaryDisplay();
-    const workAreaHeightPx = Math.round(display.workArea.height * display.scaleFactor);
-    const targets = await computeNeatIconLayout({ icons, workAreaHeightPx });
+    const isMac = process.platform === 'darwin';
+    const workAreaHeightPx = isMac
+      ? display.workArea.height
+      : Math.round(display.workArea.height * display.scaleFactor);
+    const targets = await computeNeatIconLayout({
+      icons,
+      workAreaHeightPx,
+      ...(isMac
+        ? {
+            defaultOriginX: display.workArea.x + 72,
+            defaultOriginY: display.workArea.y + 42,
+            minOriginX: display.workArea.x + 56,
+            minOriginY: display.workArea.y + 36
+          }
+        : {})
+    });
 
     // Build move queue for icons that actually need repositioning
     const iconByPath = new Map(icons.map((i) => [i.filePath.toLowerCase(), i]));
@@ -657,7 +915,7 @@ export function registerIpcHandlers(windows: AppWindows): {
 
         const stepRes = posSession
           ? await posSession.position([move.target])
-          : await restoreWindowsDesktopIconPositions([move.target]);
+          : await restoreDesktopIconPositions([move.target]);
 
         if (stepRes.autoArrange) {
           isAutoArrange = true;
@@ -667,11 +925,11 @@ export function registerIpcHandlers(windows: AppWindows): {
         await delay(80);
       }
 
-      // Final 5ms settle pass so any swapped slots lock onto exact column coordinates
+      // Final settle pass so any swapped slots lock onto exact column coordinates
       if (!isAutoArrange) {
         const settleRes = posSession
           ? await posSession.position(targets)
-          : await restoreWindowsDesktopIconPositions(targets);
+          : await restoreDesktopIconPositions(targets);
         isAutoArrange = settleRes.autoArrange;
         positionedTotal = Math.max(positionedTotal, orderedMoves.length);
       }
@@ -682,7 +940,9 @@ export function registerIpcHandlers(windows: AppWindows): {
     sendToOverlay({
       type: 'arrange-completed',
       summaryText: isAutoArrange
-        ? 'Windows Auto-Arrange is already keeping them lined up! ✨'
+        ? process.platform === 'darwin'
+          ? 'Finder Sort By is already keeping them lined up! ✨'
+          : 'Windows Auto-Arrange is already keeping them lined up! ✨'
         : `Lined up ${positionedTotal} icon${positionedTotal === 1 ? '' : 's'} nice & neat! ✨`
     });
     return { arrangedCount: isAutoArrange ? 0 : positionedTotal, autoArrange: isAutoArrange };
@@ -705,20 +965,22 @@ export function registerIpcHandlers(windows: AppWindows): {
   const performFullUndo = async (sessionId: string) => {
     suppressWatcherUntil = Date.now() + 7000;
     const result = await undoSession(sessionId, undefined, {
-      restoreTrashFn: restoreFromWindowsRecycleBin,
+      restoreTrashFn: restoreFromSystemTrash,
       restoreIconPositionsFn: async (positions) => {
-        // Wait for Windows Explorer to index all restored files back onto the Desktop,
+        // Wait for Finder / Explorer to index all restored files back onto the Desktop,
         // retrying up to 4 times until missing === 0, then running one final settle pass
         // so any overlapping/swapped icons snap back to their exact original coordinates.
         let posRes = { positioned: 0, missing: positions.length, autoArrange: false };
+        const initialWait = process.platform === 'darwin' ? 500 : 900;
+        const retryWait = process.platform === 'darwin' ? 650 : 950;
         for (let attempt = 0; attempt < 4; attempt++) {
-          await delay(attempt === 0 ? 900 : 950);
-          posRes = await restoreWindowsDesktopIconPositions(positions);
+          await delay(attempt === 0 ? initialWait : retryWait);
+          posRes = await restoreDesktopIconPositions(positions);
           if (posRes.autoArrange || posRes.missing === 0) break;
         }
         if (!posRes.autoArrange && posRes.positioned > 0) {
           await delay(300);
-          const settle = await restoreWindowsDesktopIconPositions(positions);
+          const settle = await restoreDesktopIconPositions(positions);
           posRes = {
             positioned: Math.max(posRes.positioned, settle.positioned),
             missing: settle.missing,
@@ -771,7 +1033,7 @@ export function registerIpcHandlers(windows: AppWindows): {
 
   ipcMain.handle('sweepie:undo-last-sweep', handleUndoLastSweep);
 
-  const CHARACTER_CYCLE = ['mochi', 'neko', 'dexter', 'elliot', 'byte', 'clippy'];
+  const CHARACTER_CYCLE = ['harry', 'mochi', 'neko', 'dexter', 'elliot', 'byte', 'clippy'];
 
   const switchCharacter = async (characterId: string) => {
     const current = await loadSettings();
@@ -807,7 +1069,9 @@ export function registerIpcHandlers(windows: AppWindows): {
   });
 
   ipcMain.handle('sweepie:open-recycle-bin', async () => {
-    if (process.platform === 'win32') {
+    if (process.platform === 'darwin') {
+      await shell.openPath(path.join(os.homedir(), '.Trash'));
+    } else if (process.platform === 'win32') {
       exec('explorer.exe shell:RecycleBinFolder');
     }
   });

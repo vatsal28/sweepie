@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PROTECTED_NAMES } from './config';
 import { findDuplicateGroups, type FileEntryMeta } from './duplicates';
-import { planSortTarget } from './sorter';
+import { planSortTarget, sanitizeFolderName } from './sorter';
 import { evaluateTrashSuggestion } from './trashAdvisor';
 import type {
   DesktopIconPoint,
@@ -12,7 +12,7 @@ import type {
   SweepSettings
 } from './types';
 
-function matchesIgnorePattern(name: string, patterns: string[]): boolean {
+export function matchesIgnorePattern(name: string, patterns: string[]): boolean {
   const lower = name.toLowerCase();
   for (const raw of patterns) {
     const pattern = raw.trim().toLowerCase();
@@ -150,8 +150,13 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
   const actions: SweepAction[] = [];
   const claimedPaths = new Set<string>();
   const categoryFolderNames = new Set(
-    settings.customRules.map((r) => r.category.toLowerCase())
+    settings.customRules.map((r) => sanitizeFolderName(r.category).toLowerCase())
   );
+  if (settings.moveUnsureToReview) {
+    categoryFolderNames.add(
+      sanitizeFolderName(settings.reviewFolderName || 'For Review').toLowerCase()
+    );
+  }
 
   // 1) Duplicate detection (highest priority)
   const dupGroups = await findDuplicateGroups(entries);
@@ -174,6 +179,8 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
     }
   }
 
+  const reservedTargets = new Set<string>();
+
   // 2) Trash suggestions (review-first: unchecked by default for safety)
   for (const entry of entries) {
     if (claimedPaths.has(entry.fullPath.toLowerCase())) continue;
@@ -183,12 +190,24 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
     const suggestion = await evaluateTrashSuggestion(entry, settings, nowMs);
     if (suggestion) {
       claimedPaths.add(entry.fullPath.toLowerCase());
+      // For real non-empty files (e.g. large videos, old installers, old screenshots),
+      // also compute their sort destination so leaving them unchecked still tidies them into folders!
+      const fallbackSort =
+        !entry.isDirectory && entry.sizeBytes > 0
+          ? planSortTarget(entry, rootDir, settings, reservedTargets)
+          : null;
       actions.push({
         id: `act-${crypto.randomBytes(4).toString('hex')}`,
         kind: 'trash-suggestion',
         sourcePath: entry.fullPath,
         fileName: entry.name,
         isDirectory: entry.isDirectory,
+        ...(fallbackSort
+          ? {
+              targetPath: fallbackSort.targetPath,
+              category: fallbackSort.category
+            }
+          : {}),
         reason: suggestion.reason,
         sizeBytes: entry.sizeBytes,
         selected: false,
@@ -198,7 +217,6 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
   }
 
   // 3) Smart sorting for remaining files
-  const reservedTargets = new Set<string>();
   for (const entry of entries) {
     if (claimedPaths.has(entry.fullPath.toLowerCase())) continue;
     if (entry.isDirectory && settings.ignoreExistingFolders) continue;
@@ -214,7 +232,9 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
         isDirectory: false,
         targetPath: planned.targetPath,
         category: planned.category,
-        reason: `Sort into "${planned.category}" folder`,
+        reason: planned.isFallback
+          ? `Unsure file type — sort into "${planned.category}" folder`
+          : `Sort into "${planned.category}" folder`,
         sizeBytes: entry.sizeBytes,
         selected: true,
         iconPos: findIconPos(entry)

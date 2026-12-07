@@ -62,3 +62,17 @@ export function playCelebrateChime(): void {
     playTone(n, n * 1.02, 0.22, 'sine', 0.065, idx * 0.085);
   });
 }
+
+export function playMagicCast(): void {
+  // Shimmering wand swish-and-flick arpeggio (celesta-like sparkle)
+  const notes = [659.25, 783.99, 987.77, 1318.51];
+  notes.forEach((n, idx) => {
+    playTone(n, n * 1.04, 0.16, 'sine', 0.055, idx * 0.045);
+  });
+}
+
+export function playBroomWhoosh(): void {
+  // Quick ascending airy whoosh + sparkle pop
+  playTone(260, 540, 0.16, 'triangle', 0.05, 0);
+  playTone(880, 1180, 0.12, 'sine', 0.045, 0.06);
+}

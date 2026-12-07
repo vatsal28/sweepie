@@ -13,6 +13,7 @@ import type {
 } from '../core/types';
 
 export interface SweepieBridge {
+  platform: NodeJS.Platform;
   getSettings: () => Promise<SweepSettings>;
   saveSettings: (settings: SweepSettings) => Promise<SweepSettings>;
   scanDesktop: () => Promise<SweepPlan>;
@@ -43,6 +44,7 @@ export interface SweepieBridge {
 }
 
 const api: SweepieBridge = {
+  platform: process.platform,
   getSettings: () => ipcRenderer.invoke('sweepie:get-settings'),
   saveSettings: (settings) => ipcRenderer.invoke('sweepie:save-settings', settings),
   scanDesktop: () => ipcRenderer.invoke('sweepie:scan-desktop'),

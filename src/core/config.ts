@@ -39,6 +39,7 @@ export const PROTECTED_NAMES = new Set([
   'desktop.ini',
   'thumbs.db',
   '.ds_store',
+  '.localized',
   'ntuser.dat'
 ]);
 
@@ -61,7 +62,11 @@ export const DEFAULT_SETTINGS: SweepSettings = {
   autoNap: true,
   dustBunnyHunt: true,
   clutterWatchdog: true,
+  autoSortNewFiles: true,
   cursorPeek: true,
+  moveUnsureToReview: true,
+  reviewFolderName: 'For Review',
+  sortUncheckedTrashSuggestions: true,
   customRules: DEFAULT_SORT_RULES,
   ignorePatterns: []
 };
@@ -93,6 +98,10 @@ export async function loadSettings(settingsPath = getSettingsPath()): Promise<Sw
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      reviewFolderName:
+        typeof parsed.reviewFolderName === 'string' && parsed.reviewFolderName.trim().length > 0
+          ? parsed.reviewFolderName.trim()
+          : DEFAULT_SETTINGS.reviewFolderName,
       customRules:
         Array.isArray(parsed.customRules) && parsed.customRules.length > 0
           ? parsed.customRules

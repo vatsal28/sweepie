@@ -1,0 +1,78 @@
+// Sweepie macOS Desktop Icon Coordinate Bridge
+// Uses official macOS Finder Scripting Bridge (JXA) — zero process injection.
+function extractCoords(pos) {
+  if (!pos) return null;
+  const x = Array.isArray(pos) ? pos[0] : pos.x;
+  const y = Array.isArray(pos) ? pos[1] : pos.y;
+  if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) {
+    return null;
+  }
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+function urlToPosixPath(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('file://')) return null;
+  let posixPath = decodeURIComponent(rawUrl.replace(/^file:\/\//, ''));
+  if (posixPath.length > 1 && posixPath.endsWith('/')) {
+    posixPath = posixPath.slice(0, -1);
+  }
+  return posixPath;
+}
+
+function run() {
+  const out = [];
+  try {
+    const finder = Application('Finder');
+    // Fast bulk AppleEvent fetch (3 events total instead of 3*N!)
+    let bulkSucceeded = false;
+    try {
+      const names = finder.desktop.items.name();
+      const urls = finder.desktop.items.url();
+      const positions = finder.desktop.items.desktopPosition();
+      if (Array.isArray(names) && Array.isArray(urls) && Array.isArray(positions)) {
+        const count = Math.min(names.length, urls.length, positions.length);
+        for (let i = 0; i < count; i++) {
+          const coords = extractCoords(positions[i]);
+          const posixPath = urlToPosixPath(urls[i]);
+          if (!coords || !posixPath) continue;
+          out.push({
+            filePath: posixPath,
+            fileName: names[i] || posixPath.split('/').pop() || '',
+            x: coords.x,
+            y: coords.y,
+            rawX: coords.x,
+            rawY: coords.y,
+            spacingX: 124,
+            spacingY: 112
+          });
+        }
+        bulkSucceeded = true;
+      }
+    } catch (_) {
+      bulkSucceeded = false;
+    }
+
+    if (!bulkSucceeded) {
+      const items = finder.desktop.items();
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        try {
+          const coords = extractCoords(item.desktopPosition());
+          const posixPath = urlToPosixPath(item.url());
+          if (!coords || !posixPath) continue;
+          out.push({
+            filePath: posixPath,
+            fileName: item.name(),
+            x: coords.x,
+            y: coords.y,
+            rawX: coords.x,
+            rawY: coords.y,
+            spacingX: 124,
+            spacingY: 112
+          });
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  return JSON.stringify(out);
+}

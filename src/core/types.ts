@@ -88,7 +88,11 @@ export interface SweepSettings {
   autoNap: boolean;
   dustBunnyHunt: boolean;
   clutterWatchdog: boolean;
+  autoSortNewFiles: boolean;
   cursorPeek: boolean;
+  moveUnsureToReview: boolean;
+  reviewFolderName: string;
+  sortUncheckedTrashSuggestions: boolean;
   customRules: SortRule[];
   ignorePatterns: string[];
 }
@@ -98,6 +102,8 @@ export interface UndoRecord {
   kind: ActionKind;
   sourcePath: string;
   targetPath?: string;
+  /** Recorded path inside OS Trash (e.g. ~/.Trash on macOS) for exact Full Undo restore. */
+  trashedPath?: string;
   status: 'moved' | 'trashed' | 'failed';
   error?: string;
 }
@@ -141,6 +147,8 @@ export interface CharacterManifest {
   speechLines: Record<CharacterState, string[]>;
   /** Resolved file:// or data URLs for spritesheet packs */
   sheets?: Partial<Record<CharacterState, SpriteSheetDef & { url?: string }>>;
+  /** Optional specialized activity animation strips (e.g. Nimbus broom flight & wand spell-casting) */
+  extraSheets?: Partial<Record<'broom' | 'cast', SpriteSheetDef & { url?: string }>>;
 }
 
 export interface ArrangeStepPayload {

@@ -12,6 +12,21 @@ extraResources:
     to: platform
     filter:
       - "*.ps1"
+      - "*.jxa"
+mac:
+  category: public.app-category.utilities
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  extendInfo:
+    NSDesktopFolderUsageDescription: "Sweepie needs access to your Desktop folder to scan, sort, and tidy files with your companion."
+    NSAppleEventsUsageDescription: "Sweepie asks Finder for your Desktop icon positions so your companion can walk directly to each icon and restore positions on Undo."
 win:
   signAndEditExecutable: false
   target:

@@ -3,6 +3,16 @@ import type { CharacterManifest, CharacterState } from '../../core/types';
 import { MochiRig } from './mochi/MochiRig';
 import { NekoRig } from './neko/NekoRig';
 import { SpriteSheetRenderer } from './SpriteSheetRenderer';
+import type { CharacterActivity } from './types';
+
+import harryIdle from '../assets/characters/harry/idle.png';
+import harryWalk from '../assets/characters/harry/walk.png';
+import harryInspect from '../assets/characters/harry/inspect.png';
+import harryBroom from '../assets/characters/harry/broom.png';
+import harrySweep from '../assets/characters/harry/sweep.png';
+import harryCast from '../assets/characters/harry/cast.png';
+import harryCelebrate from '../assets/characters/harry/celebrate.png';
+import harrySleep from '../assets/characters/harry/sleep.png';
 
 import mochiIdle from '../assets/characters/mochi/idle.png';
 import mochiWalk from '../assets/characters/mochi/walk.png';
@@ -290,6 +300,62 @@ export const CLIPPY_MANIFEST: CharacterManifest = {
   }
 };
 
+export const HARRY_MANIFEST: CharacterManifest = {
+  id: 'harry',
+  name: 'Harry Potter',
+  tagline:
+    '32-bit Gryffindor wizard who flies his Nimbus 2000 to sweep clutter & casts wand spells to line up folders',
+  author: 'Sweepie Pixel Pack',
+  kind: 'spritesheet',
+  pixelated: true,
+  width: 118,
+  height: 118,
+  accentColor: '#b91c1c',
+  speechLines: {
+    idle: [
+      'Lumos~ practicing charms! ✨',
+      'Catching the Golden Snitch! ⚡',
+      'Mischief managed~ 🪄',
+      'Studying Hogwarts spells...'
+    ],
+    walk: [
+      'Off across the desktop! ⚡',
+      'Following the Marauder’s Map~',
+      'On my way!'
+    ],
+    inspect: [
+      'Revelio! Let’s see what’s here... 🪄',
+      'Lumos Maxima! Scanning desktop ✨'
+    ],
+    sweep: [
+      'Nimbus 2000, full speed! 🧹⚡',
+      'Scourgify! Sweeping it spotless ✨',
+      'Swooping in to sort! ⚡'
+    ],
+    celebrate: [
+      'Mischief managed! ⚡✨',
+      '10 points to Gryffindor! 🦁🎉',
+      'Spotless desktop! Expecto Tidy-num! ✨'
+    ],
+    sleep: [
+      'Resting in Gryffindor Tower... zZz',
+      'Nox... nap time~ zZz'
+    ]
+  },
+  sheets: {
+    idle: { file: 'idle.png', frames: 8, fps: 2.2, url: harryIdle },
+    walk: { file: 'walk.png', frames: 4, fps: 8.5, url: harryWalk },
+    inspect: { file: 'inspect.png', frames: 2, fps: 3.5, url: harryInspect },
+    sweep: { file: 'sweep.png', frames: 4, fps: 9.0, url: harrySweep },
+    celebrate: { file: 'celebrate.png', frames: 2, fps: 5.0, url: harryCelebrate },
+    sleep: { file: 'sleep.png', frames: 2, fps: 1.6, url: harrySleep }
+  },
+  extraSheets: {
+    broom: { file: 'broom.png', frames: 4, fps: 8.5, url: harryBroom },
+    cast: { file: 'cast.png', frames: 4, fps: 7.5, url: harryCast }
+  }
+};
+
 export const MOCHI_VECTOR_MANIFEST: CharacterManifest = {
   id: 'mochi-vector',
   name: 'Mochi Classic',
@@ -315,6 +381,7 @@ export const NEKO_VECTOR_MANIFEST: CharacterManifest = {
 };
 
 export const BUILTIN_CHARACTERS: CharacterManifest[] = [
+  HARRY_MANIFEST,
   MOCHI_MANIFEST,
   NEKO_MANIFEST,
   DEXTER_MANIFEST,
@@ -340,6 +407,7 @@ export interface CharacterAvatarProps {
   facing?: 'left' | 'right';
   size?: number;
   isHovered?: boolean;
+  activity?: CharacterActivity;
 }
 
 export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
@@ -347,7 +415,8 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
   state,
   facing = 'right',
   size,
-  isHovered = false
+  isHovered = false,
+  activity = 'normal'
 }) => {
   if (manifest.kind === 'spritesheet') {
     return (
@@ -356,6 +425,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
         state={state}
         facing={facing}
         size={size}
+        activity={activity}
       />
     );
   }

@@ -1,7 +1,7 @@
 {
   "name": "sweepie",
   "version": "0.1.0",
-  "description": "Cute animated open-source desktop organizer for Windows with pluggable character companions (Mochi the Kawaii Roomba & Neko the Tidy Cat).",
+  "description": "Cute animated open-source desktop organizer for Windows & macOS with pluggable 32-bit pixel-art companions (Harry Potter, Mochi, Neko, Dexter, Elliot, Byte & Clippy).",
   "license": "MIT",
   "author": "Sweepie Contributors",
   "main": "dist-electron/main/index.js",
@@ -16,7 +16,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "package:win": "npm run build && electron-builder --win",
-    "package:dir": "npm run build && electron-builder --win --dir"
+    "package:dir": "npm run build && electron-builder --win --dir",
+    "package:mac": "npm run build && electron-builder --mac",
+    "package:mac:dir": "npm run build && electron-builder --mac --dir"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

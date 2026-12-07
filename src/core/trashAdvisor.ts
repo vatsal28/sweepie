@@ -14,7 +14,7 @@ const TEMP_EXTENSIONS = new Set([
   '.log'
 ]);
 
-const INSTALLER_EXTENSIONS = new Set(['.exe', '.msi', '.msix', '.appx']);
+const INSTALLER_EXTENSIONS = new Set(['.exe', '.msi', '.msix', '.appx', '.dmg', '.pkg']);
 const SCREENSHOT_PREFIXES = ['screenshot', 'capture', 'snip', 'screen shot'];
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
@@ -33,6 +33,11 @@ export async function evaluateTrashSuggestion(
   const ext = path.extname(lower);
   const ageDays = Math.floor(Math.max(0, nowMs - entry.mtimeMs) / MS_PER_DAY);
 
+  // Never suggest trashing shortcuts or macOS .app bundles automatically
+  if (settings.ignoreShortcuts && isShortcutFile(entry.name)) {
+    return null;
+  }
+
   // Empty directories
   if (entry.isDirectory) {
     try {
@@ -43,11 +48,6 @@ export async function evaluateTrashSuggestion(
     } catch {
       return null;
     }
-    return null;
-  }
-
-  // Never suggest trashing shortcuts automatically
-  if (settings.ignoreShortcuts && isShortcutFile(entry.name)) {
     return null;
   }
 

@@ -3,9 +3,15 @@ import path from 'node:path';
 import { getHistoryDir } from './config';
 import type { SavedIconPosition, UndoResult, UndoSession } from './types';
 
+export interface TrashedItemRef {
+  sourcePath: string;
+  trashedPath?: string;
+}
+
 export interface UndoAdapters {
   restoreTrashFn?: (
-    filePaths: string[]
+    filePaths: string[],
+    trashedItems?: TrashedItemRef[]
   ) => Promise<{ restored: string[]; notFound: string[]; errors: string[] }>;
   restoreIconPositionsFn?: (
     positions: SavedIconPosition[]
@@ -100,10 +106,15 @@ export async function undoSession(
   let trashedNoteCount = 0;
   const errors: string[] = [];
   const trashedPaths: string[] = [];
+  const trashedItems: TrashedItemRef[] = [];
 
   for (const record of [...session.records].reverse()) {
     if (record.status === 'trashed') {
       trashedPaths.push(record.sourcePath);
+      trashedItems.push({
+        sourcePath: record.sourcePath,
+        trashedPath: record.trashedPath
+      });
       continue;
     }
     if (record.status !== 'moved' || !record.targetPath) continue;
@@ -135,17 +146,17 @@ export async function undoSession(
     }
   }
 
-  // Auto-restore trashed items directly out of the Windows Recycle Bin when adapter is available
+  // Auto-restore trashed items directly out of OS Trash / Recycle Bin when adapter is available
   if (trashedPaths.length > 0) {
     if (adapters?.restoreTrashFn) {
       try {
-        const rbRes = await adapters.restoreTrashFn(trashedPaths);
+        const rbRes = await adapters.restoreTrashFn(trashedPaths, trashedItems);
         restoredTrashCount = rbRes.restored.length;
         trashedNoteCount = rbRes.notFound.length;
         errors.push(...rbRes.errors);
       } catch (err) {
         trashedNoteCount = trashedPaths.length;
-        errors.push(`Recycle Bin restore error: ${(err as Error).message}`);
+        errors.push(`Trash restore error: ${(err as Error).message}`);
       }
     } else {
       trashedNoteCount = trashedPaths.length;

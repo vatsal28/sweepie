@@ -1,0 +1,99 @@
+// Sweepie macOS Desktop Icon Position Restorer
+// Usage: osascript -l JavaScript setDesktopIcons.jxa /tmp/positions.json
+ObjC.import('Foundation');
+
+function urlToPosixPath(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('file://')) return null;
+  let posixPath = decodeURIComponent(rawUrl.replace(/^file:\/\//, ''));
+  if (posixPath.length > 1 && posixPath.endsWith('/')) {
+    posixPath = posixPath.slice(0, -1);
+  }
+  return posixPath;
+}
+
+function getBaseName(filePath) {
+  const clean = filePath.endsWith('/') && filePath.length > 1 ? filePath.slice(0, -1) : filePath;
+  const idx = clean.lastIndexOf('/');
+  return idx >= 0 ? clean.slice(idx + 1) : clean;
+}
+
+function run(argv) {
+  let positioned = 0;
+  let missing = 0;
+  let autoArrange = false;
+
+  try {
+    if (!argv || argv.length === 0) {
+      return JSON.stringify({ positioned: 0, missing: 0, autoArrange: false });
+    }
+
+    const raw = $.NSString.stringWithContentsOfFileEncodingError(
+      argv[0],
+      $.NSUTF8StringEncoding,
+      null
+    );
+    if (!raw || raw.isNil()) {
+      return JSON.stringify({ positioned: 0, missing: 0, autoArrange: false });
+    }
+
+    const targets = JSON.parse(ObjC.unwrap(raw));
+    const wanted = new Map();
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (t && t.filePath && typeof t.rawX === 'number' && typeof t.rawY === 'number') {
+        wanted.set(t.filePath.toLowerCase(), {
+          filePath: t.filePath,
+          name: getBaseName(t.filePath),
+          pos: { x: Math.round(t.rawX), y: Math.round(t.rawY) }
+        });
+      }
+    }
+
+    const finder = Application('Finder');
+
+    // Fast O(1) pass via Finder desktop.items.byName(...) — ~80ms per icon even with 100+ items!
+    const remainingKeys = [];
+    wanted.forEach((entry, key) => {
+      try {
+        const item = finder.desktop.items.byName(entry.name);
+        const itemPath = urlToPosixPath(item.url());
+        if (itemPath && itemPath.toLowerCase() === key) {
+          item.desktopPosition = entry.pos;
+          positioned++;
+          return;
+        }
+      } catch (_) {}
+      remainingKeys.push(key);
+    });
+
+    // Fallback scan only for items not matched directly by name (e.g. Unicode NFC/NFD differences)
+    if (remainingKeys.length > 0) {
+      const remaining = new Map();
+      for (let i = 0; i < remainingKeys.length; i++) {
+        const k = remainingKeys[i];
+        remaining.set(k, wanted.get(k));
+      }
+      try {
+        const items = finder.desktop.items();
+        for (let i = 0; i < items.length && remaining.size > 0; i++) {
+          const item = items[i];
+          try {
+            const p = urlToPosixPath(item.url());
+            if (!p) continue;
+            const key = p.toLowerCase();
+            if (remaining.has(key)) {
+              item.desktopPosition = remaining.get(key).pos;
+              positioned++;
+              remaining.delete(key);
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+      missing = remaining.size;
+    } else {
+      missing = 0;
+    }
+  } catch (_) {}
+
+  return JSON.stringify({ positioned, missing, autoArrange });
+}

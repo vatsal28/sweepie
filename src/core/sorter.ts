@@ -3,10 +3,43 @@ import path from 'node:path';
 import type { SortRule, SweepSettings } from './types';
 import type { FileEntryMeta } from './duplicates';
 
-const SHORTCUT_EXTENSIONS = new Set(['.lnk', '.url', '.appref-ms']);
+const SHORTCUT_EXTENSIONS = new Set([
+  '.lnk',
+  '.url',
+  '.appref-ms',
+  '.webloc',
+  '.alias',
+  '.app'
+]);
+
+const TEMP_DOWNLOAD_EXTENSIONS = new Set([
+  '.crdownload',
+  '.download',
+  '.part',
+  '.partial',
+  '.opdownload',
+  '.tmp',
+  '.temp',
+  '.bak'
+]);
 
 export function isShortcutFile(fileName: string): boolean {
   return SHORTCUT_EXTENSIONS.has(path.extname(fileName).toLowerCase());
+}
+
+export function isTemporaryDownloadFile(fileName: string): boolean {
+  const lower = fileName.toLowerCase();
+  if (lower.startsWith('.') || lower.startsWith('~$')) return true;
+  return TEMP_DOWNLOAD_EXTENSIONS.has(path.extname(lower));
+}
+
+export function sanitizeFolderName(rawName: string, fallback = 'For Review'): string {
+  const cleaned = rawName
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ')
+    .replace(/\.\.+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length > 0 ? cleaned : fallback;
 }
 
 export function matchSortCategory(
@@ -72,14 +105,25 @@ export function planSortTarget(
   rootDir: string,
   settings: SweepSettings,
   reservedPaths: Set<string>
-): { category: string; targetPath: string } | null {
+): { category: string; targetPath: string; isFallback?: boolean } | null {
   if (entry.isDirectory) return null;
   if (settings.ignoreShortcuts && isShortcutFile(entry.name)) return null;
+  if (isTemporaryDownloadFile(entry.name)) return null;
 
-  const category = matchSortCategory(entry.name, settings.customRules);
-  if (!category) return null;
+  const matchedCategory = matchSortCategory(entry.name, settings.customRules);
+  if (matchedCategory) {
+    const safeCategory = sanitizeFolderName(matchedCategory, 'Sorted');
+    const targetDir = path.join(rootDir, safeCategory);
+    const targetPath = resolveUniqueTargetPath(targetDir, entry.name, reservedPaths);
+    return { category: safeCategory, targetPath, isFallback: false };
+  }
 
-  const targetDir = path.join(rootDir, category);
-  const targetPath = resolveUniqueTargetPath(targetDir, entry.name, reservedPaths);
-  return { category, targetPath };
+  if (settings.moveUnsureToReview) {
+    const reviewCategory = sanitizeFolderName(settings.reviewFolderName || 'For Review');
+    const targetDir = path.join(rootDir, reviewCategory);
+    const targetPath = resolveUniqueTargetPath(targetDir, entry.name, reservedPaths);
+    return { category: reviewCategory, targetPath, isFallback: true };
+  }
+
+  return null;
 }

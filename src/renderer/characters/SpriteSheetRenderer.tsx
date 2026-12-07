@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import type { CharacterManifest, CharacterState } from '../../core/types';
+import type { CharacterActivity } from './types';
 
 interface SpriteSheetRendererProps {
   manifest: CharacterManifest;
   state: CharacterState;
   facing: 'left' | 'right';
   size?: number;
+  activity?: CharacterActivity;
 }
 
 /**
@@ -16,9 +18,17 @@ export const SpriteSheetRenderer: React.FC<SpriteSheetRendererProps> = ({
   manifest,
   state,
   facing,
-  size
+  size,
+  activity = 'normal'
 }) => {
-  const sheet = manifest.sheets?.[state] ?? manifest.sheets?.idle;
+  const sheet =
+    activity === 'cast'
+      ? (manifest.extraSheets?.cast ?? manifest.sheets?.sweep ?? manifest.sheets?.idle)
+      : activity === 'broom'
+        ? state === 'sweep'
+          ? (manifest.sheets?.sweep ?? manifest.extraSheets?.broom ?? manifest.sheets?.idle)
+          : (manifest.extraSheets?.broom ?? manifest.sheets?.sweep ?? manifest.sheets?.idle)
+        : (manifest.sheets?.[state] ?? manifest.sheets?.idle);
   const [frame, setFrame] = useState(0);
 
   const frames = Math.max(1, sheet?.frames ?? 1);
@@ -33,7 +43,7 @@ export const SpriteSheetRenderer: React.FC<SpriteSheetRendererProps> = ({
       setFrame((prev) => (prev + 1) % frames);
     }, Math.round(1000 / fps));
     return () => window.clearInterval(interval);
-  }, [frames, fps, state, manifest.id]);
+  }, [frames, fps, state, activity, manifest.id]);
 
   if (!sheet?.url) {
     return (
@@ -48,7 +58,7 @@ export const SpriteSheetRenderer: React.FC<SpriteSheetRendererProps> = ({
 
   return (
     <div
-      className={`sprite-wrapper sprite-state-${state}`}
+      className={`sprite-wrapper sprite-state-${state} sprite-activity-${activity}`}
       style={{ width: displayW, height: displayH }}
       aria-label={manifest.name}
     >

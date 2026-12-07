@@ -11,7 +11,7 @@ import type {
   UndoSession
 } from './types';
 
-export type TrashAdapter = (filePath: string) => Promise<void>;
+export type TrashAdapter = (filePath: string) => Promise<string | void>;
 
 export interface ExecuteSweepOptions {
   rootDir: string;
@@ -189,12 +189,15 @@ async function executeSingleAction(params: {
       };
     }
 
-    // Duplicate or Trash Suggestion -> ALWAYS Recycle Bin via trashFn
-    await trashFn(action.sourcePath);
+    // Duplicate or Trash Suggestion -> ALWAYS OS Trash / Recycle Bin via trashFn
+    const trashedPath = await trashFn(action.sourcePath);
     return {
       actionId: action.id,
       kind: action.kind,
       sourcePath: action.sourcePath,
+      ...(typeof trashedPath === 'string' && trashedPath.length > 0
+        ? { trashedPath }
+        : {}),
       status: 'trashed'
     };
   } catch (err) {

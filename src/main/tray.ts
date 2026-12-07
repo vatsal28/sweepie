@@ -10,14 +10,23 @@ function buildKawaiiTrayIcon(): Electron.NativeImage {
   const cx = 15.5;
   const cy = 16;
 
+  const isMac = process.platform === 'darwin';
+
   const setPx = (x: number, y: number, r: number, g: number, b: number, a: number) => {
     if (x < 0 || y < 0 || x >= size || y >= size) return;
     const idx = (y * size + x) * 4;
-    // Electron nativeImage.createFromBuffer uses BGRA on Windows
-    buf[idx] = b;
-    buf[idx + 1] = g;
-    buf[idx + 2] = r;
-    buf[idx + 3] = a;
+    // Electron nativeImage.createFromBuffer uses RGBA on macOS and BGRA on Windows
+    if (isMac) {
+      buf[idx] = r;
+      buf[idx + 1] = g;
+      buf[idx + 2] = b;
+      buf[idx + 3] = a;
+    } else {
+      buf[idx] = b;
+      buf[idx + 1] = g;
+      buf[idx + 2] = r;
+      buf[idx + 3] = a;
+    }
   };
 
   for (let y = 0; y < size; y++) {
@@ -57,7 +66,10 @@ function buildKawaiiTrayIcon(): Electron.NativeImage {
     }
   }
 
-  return nativeImage.createFromBuffer(buf, { width: size, height: size });
+  return nativeImage.createFromBuffer(
+    buf,
+    isMac ? { width: size, height: size, scaleFactor: 2 } : { width: size, height: size }
+  );
 }
 
 export interface TrayCallbacks {
@@ -88,6 +100,10 @@ export function createAppTray(callbacks: TrayCallbacks): Tray {
     {
       label: 'Switch Companion',
       submenu: [
+        {
+          label: 'Harry Potter (Gryffindor Wizard ⚡)',
+          click: () => callbacks.onSwitchCharacter('harry')
+        },
         {
           label: 'Mochi (Kawaii Roomba)',
           click: () => callbacks.onSwitchCharacter('mochi')
@@ -120,6 +136,8 @@ export function createAppTray(callbacks: TrayCallbacks): Tray {
   ]);
 
   tray.setContextMenu(menu);
-  tray.on('click', callbacks.onOpenPanel);
+  if (process.platform !== 'darwin') {
+    tray.on('click', callbacks.onOpenPanel);
+  }
   return tray;
 }

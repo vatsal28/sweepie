@@ -1,10 +1,12 @@
-import { BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
 import path from 'node:path';
 
 export interface AppWindows {
   overlay: BrowserWindow;
   panel: BrowserWindow;
 }
+
+const isMac = process.platform === 'darwin';
 
 function getPreloadPath(): string {
   return path.join(__dirname, '../preload/index.js');
@@ -18,6 +20,20 @@ function loadRoute(win: BrowserWindow, hashRoute: string): void {
     void win.loadFile(path.join(__dirname, '../../dist/index.html'), {
       hash: hashRoute
     });
+  }
+}
+
+export function focusPanelWindow(panel: BrowserWindow): void {
+  if (panel.isDestroyed()) return;
+  if (panel.isMinimized()) panel.restore();
+  panel.show();
+  if (isMac) {
+    app.focus({ steal: true });
+    panel.focus();
+  } else {
+    panel.setAlwaysOnTop(true);
+    panel.focus();
+    panel.setAlwaysOnTop(false);
   }
 }
 
@@ -42,6 +58,7 @@ export function createOverlayWindow(): BrowserWindow {
     alwaysOnTop: true,
     skipTaskbar: true,
     hasShadow: false,
+    ...(isMac ? { type: 'panel' as const } : {}),
     backgroundColor: '#00000000',
     webPreferences: {
       preload: getPreloadPath(),
@@ -55,19 +72,25 @@ export function createOverlayWindow(): BrowserWindow {
     if (overlay.isDestroyed()) return;
     const area = screen.getPrimaryDisplay().workArea;
     overlay.setBounds(area);
-    // Native Win32 region clipping prevents Windows 11 DWM from painting an inactive white top bar
-    overlay.setShape([{ x: 0, y: 0, width: area.width, height: area.height }]);
+    if (process.platform === 'win32') {
+      // Native Win32 region clipping prevents Windows 11 DWM from painting an inactive white top bar
+      overlay.setShape([{ x: 0, y: 0, width: area.width, height: area.height }]);
+    }
   };
 
-  overlay.removeMenu();
-  overlay.setMenuBarVisibility(false);
+  if (!isMac) {
+    overlay.removeMenu();
+    overlay.setMenuBarVisibility(false);
+  }
   overlay.setAlwaysOnTop(true, 'floating');
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: isMac });
   overlay.setIgnoreMouseEvents(true, { forward: true });
 
   overlay.once('ready-to-show', applyClipShape);
   overlay.on('show', applyClipShape);
-  overlay.on('blur', applyClipShape);
+  if (!isMac) {
+    overlay.on('blur', applyClipShape);
+  }
   screen.on('display-metrics-changed', applyClipShape);
   screen.on('display-added', applyClipShape);
   screen.on('display-removed', applyClipShape);
@@ -105,14 +128,11 @@ export function createPanelWindow(
 
   if (showOnStartup) {
     panel.once('ready-to-show', () => {
-      panel.show();
-      panel.setAlwaysOnTop(true);
-      panel.focus();
-      panel.setAlwaysOnTop(false);
+      focusPanelWindow(panel);
     });
   }
 
-  // Hide to system tray when user closes the dashboard window
+  // Hide to system tray / menu bar when user closes the dashboard window
   panel.on('close', (event) => {
     if (!isQuittingRef.value) {
       event.preventDefault();
