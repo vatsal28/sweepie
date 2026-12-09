@@ -3,6 +3,7 @@ productName: Sweepie
 copyright: Copyright © 2026 Sweepie Contributors
 directories:
   output: release
+afterPack: tools/adhoc-sign-mac.cjs
 files:
   - dist/**/*
   - dist-electron/**/*
