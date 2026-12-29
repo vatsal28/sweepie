@@ -1,11 +1,11 @@
-import type { DesktopIconPoint, SavedIconPosition } from '../core/types';
+import type { DesktopIconPoint, SavedIconPosition, TrashedLocation } from '../core/types';
 import type { TrashedItemRef } from '../core/undoJournal';
 import {
   createMacosDesktopPositionSession,
   getMacosDesktopIcons,
   restoreFromMacosTrash,
   restoreMacosDesktopIconPositions,
-  trashFileWithMacosTracking
+  trashMacosItem
 } from './macosIcons';
 import {
   createDesktopPositionSession as createWindowsDesktopPositionSession,
@@ -62,9 +62,9 @@ export async function createDesktopPositionSession(): Promise<DesktopPositionSes
 export async function trashDesktopItem(
   filePath: string,
   nativeTrashFn: (targetPath: string) => Promise<void>
-): Promise<string | undefined> {
+): Promise<TrashedLocation | undefined> {
   if (process.platform === 'darwin') {
-    return trashFileWithMacosTracking(filePath, nativeTrashFn);
+    return trashMacosItem(filePath, nativeTrashFn);
   }
   await nativeTrashFn(filePath);
   return undefined;

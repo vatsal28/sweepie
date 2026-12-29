@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { DesktopIconPoint, SavedIconPosition } from '../core/types';
+import type { DesktopIconPoint, SavedIconPosition, TrashedLocation } from '../core/types';
 import type { TrashedItemRef } from '../core/undoJournal';
 import type {
   DesktopPositionSession,
@@ -210,61 +210,87 @@ export async function createMacosDesktopPositionSession(): Promise<DesktopPositi
   };
 }
 
+/** Identifies a file across renames, so a path can be checked for still holding the same item. */
+async function readFileId(filePath: string): Promise<string | undefined> {
+  try {
+    const st = await fsPromises.lstat(filePath);
+    return `${st.ino}:${Math.round(st.birthtimeMs)}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Trashes an item through NSFileManager and returns its exact path in the Trash. */
+async function trashWithFoundation(filePath: string): Promise<string | undefined> {
+  const scriptPath = resolveMacPlatformScript('trashItem.jxa');
+  if (!scriptPath) return undefined;
+  const stdout = await runJxaScript(scriptPath, [filePath]);
+  try {
+    return (JSON.parse(stdout) as { trashedPath?: string | null }).trashedPath ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function trashMacosItem(
+  filePath: string,
+  nativeTrashFn: (targetPath: string) => Promise<void>
+): Promise<TrashedLocation | undefined> {
+  return trashFileWithMacosTracking(filePath, async (targetPath) => {
+    await fsPromises.lstat(targetPath); // Missing files must fail, not count as trashed
+    const exactPath = await trashWithFoundation(targetPath);
+    if (exactPath) return exactPath;
+    // The script may have trashed the item but failed to report where, so only retry if it remains
+    if (await pathExists(targetPath)) await nativeTrashFn(targetPath);
+    return undefined;
+  });
+}
+
 /**
- * Snapshots ~/.Trash before invoking `trashFn(filePath)` so we can record the exact
- * resulting path inside macOS Trash (even when Finder appends a timestamp suffix
- * to avoid colliding with an older trashed file of the same name).
+ * Trashes a file and records where it landed for Full Undo.
+ *
+ * Prefers the path `trashFn` reports. Otherwise looks for the item in the Trash, accepting only
+ * the same file: when the name was already taken macOS renames the new item, so
+ * ~/.Trash/<basename> can be an older, unrelated file.
  */
 export async function trashFileWithMacosTracking(
   filePath: string,
-  trashFn: (targetPath: string) => Promise<void>,
+  trashFn: (targetPath: string) => Promise<string | void>,
   trashDir = getMacosTrashDir()
-): Promise<string | undefined> {
+): Promise<TrashedLocation | undefined> {
+  const originalId = await readFileId(filePath);
   const before = await readDirNamesSafe(trashDir);
-  await trashFn(filePath);
+  const reportedPath = await trashFn(filePath);
+  if (reportedPath) {
+    return {
+      trashedPath: reportedPath,
+      trashedFileId: (await readFileId(reportedPath)) ?? originalId
+    };
+  }
+  if (!originalId) return undefined;
 
-  const baseName = path.basename(filePath);
   const after = await readDirNamesSafe(trashDir);
-  if (!before || !after) {
-    const fallback = path.join(trashDir, baseName);
-    return (await pathExists(fallback)) ? fallback : undefined;
-  }
-
-  const added: string[] = [];
-  for (const name of after) {
-    if (!before.has(name)) {
-      added.push(name);
+  const candidates =
+    before && after
+      ? [...after].filter((name) => !before.has(name))
+      : [path.basename(filePath)];
+  for (const name of candidates) {
+    const candidate = path.join(trashDir, name);
+    if ((await readFileId(candidate)) === originalId) {
+      return { trashedPath: candidate, trashedFileId: originalId };
     }
   }
-
-  if (added.length === 1) {
-    return path.join(trashDir, added[0]);
-  }
-  if (added.length > 1) {
-    if (added.includes(baseName)) {
-      return path.join(trashDir, baseName);
-    }
-    const ext = path.extname(baseName);
-    const stem = path.basename(baseName, ext).toLowerCase();
-    const match = added.find((name) => name.toLowerCase().startsWith(stem));
-    if (match) {
-      return path.join(trashDir, match);
-    }
-    return path.join(trashDir, added[0]);
-  }
-
-  const fallback = path.join(trashDir, baseName);
-  return (await pathExists(fallback)) ? fallback : undefined;
+  return undefined;
 }
 
 /**
  * Restores previously trashed files/folders directly out of ~/.Trash on macOS
- * using the recorded `trashedPath` (with fallback to ~/.Trash/<basename>).
+ * using the recorded `trashedPath`. Anything that can't be confirmed as the same file is
+ * reported as not found, because restoring the wrong file is worse than restoring none.
  */
 export async function restoreFromMacosTrash(
   filePaths: string[],
-  trashedItems?: TrashedItemRef[],
-  trashDir = getMacosTrashDir()
+  trashedItems?: TrashedItemRef[]
 ): Promise<RecycleBinRestoreOutput> {
   const restored: string[] = [];
   const notFound: string[] = [];
@@ -276,24 +302,10 @@ export async function restoreFromMacosTrash(
       : filePaths.map((sourcePath) => ({ sourcePath }));
 
   for (const ref of refs) {
-    const candidates: string[] = [];
-    if (ref.trashedPath) {
-      candidates.push(ref.trashedPath);
-    }
-    const defaultTrashCandidate = path.join(trashDir, path.basename(ref.sourcePath));
-    if (!candidates.includes(defaultTrashCandidate)) {
-      candidates.push(defaultTrashCandidate);
-    }
-
-    let foundPath: string | null = null;
-    for (const candidate of candidates) {
-      if (await pathExists(candidate)) {
-        foundPath = candidate;
-        break;
-      }
-    }
-
-    if (!foundPath) {
+    const { trashedPath, trashedFileId } = ref;
+    const currentId = trashedPath ? await readFileId(trashedPath) : undefined;
+    // Journals written before trashedFileId existed can only be matched by path
+    if (!trashedPath || !currentId || (trashedFileId && trashedFileId !== currentId)) {
       notFound.push(ref.sourcePath);
       continue;
     }
@@ -301,7 +313,7 @@ export async function restoreFromMacosTrash(
     try {
       await fsPromises.mkdir(path.dirname(ref.sourcePath), { recursive: true });
       const destPath = await resolveRestorePath(ref.sourcePath);
-      await fsPromises.rename(foundPath, destPath);
+      await fsPromises.rename(trashedPath, destPath);
       restored.push(ref.sourcePath);
     } catch (err) {
       errors.push(

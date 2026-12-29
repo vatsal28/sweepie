@@ -145,7 +145,7 @@ describe('macOS support', () => {
 
     const undoRes = await undoSession(session.sessionId, historyDir, {
       restoreTrashFn: (paths, items) =>
-        restoreFromMacosTrash(paths, items, mockTrashDir)
+        restoreFromMacosTrash(paths, items)
     });
 
     expect(undoRes.errors).toHaveLength(0);

@@ -7,11 +7,12 @@ import { saveUndoSession } from './undoJournal';
 import type {
   SavedIconPosition,
   SweepAction,
+  TrashedLocation,
   UndoRecord,
   UndoSession
 } from './types';
 
-export type TrashAdapter = (filePath: string) => Promise<string | void>;
+export type TrashAdapter = (filePath: string) => Promise<TrashedLocation | void>;
 
 export interface ExecuteSweepOptions {
   rootDir: string;
@@ -75,6 +76,19 @@ export async function executeSweepActions(
   const records: UndoRecord[] = [];
   const reservedTargets = new Set<string>();
 
+  const buildSession = (): UndoSession => ({
+    sessionId,
+    rootDir,
+    isSandbox,
+    executedAt: new Date().toISOString(),
+    createdDirs,
+    savedIconPositions:
+      savedIconPositions && savedIconPositions.length > 0
+        ? savedIconPositions
+        : undefined,
+    records
+  });
+
   for (let i = 0; i < selected.length; i++) {
     if (signal?.aborted) break;
     const action = selected[i];
@@ -93,30 +107,16 @@ export async function executeSweepActions(
       reservedTargets
     });
     records.push(record);
+    // Sweeps can run for minutes, so journal every action as it lands: quitting or crashing
+    // part-way must never leave moved files without an Undo.
+    await saveUndoSession(buildSession(), historyDir);
 
     if (onAfterAction) {
       await onAfterAction(action, record, i, selected.length);
     }
   }
 
-  const session: UndoSession = {
-    sessionId,
-    rootDir,
-    isSandbox,
-    executedAt: new Date().toISOString(),
-    createdDirs,
-    savedIconPositions:
-      savedIconPositions && savedIconPositions.length > 0
-        ? savedIconPositions
-        : undefined,
-    records
-  };
-
-  if (records.length > 0) {
-    await saveUndoSession(session, historyDir);
-  }
-
-  return session;
+  return buildSession();
 }
 
 async function executeSingleAction(params: {
@@ -190,14 +190,12 @@ async function executeSingleAction(params: {
     }
 
     // Duplicate or Trash Suggestion -> ALWAYS OS Trash / Recycle Bin via trashFn
-    const trashedPath = await trashFn(action.sourcePath);
+    const trashed = await trashFn(action.sourcePath);
     return {
       actionId: action.id,
       kind: action.kind,
       sourcePath: action.sourcePath,
-      ...(typeof trashedPath === 'string' && trashedPath.length > 0
-        ? { trashedPath }
-        : {}),
+      ...(trashed ?? {}),
       status: 'trashed'
     };
   } catch (err) {

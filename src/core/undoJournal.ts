@@ -6,6 +6,7 @@ import type { SavedIconPosition, UndoResult, UndoSession } from './types';
 export interface TrashedItemRef {
   sourcePath: string;
   trashedPath?: string;
+  trashedFileId?: string;
 }
 
 export interface UndoAdapters {
@@ -46,7 +47,17 @@ export async function saveUndoSession(
 ): Promise<string> {
   await fs.mkdir(historyDir, { recursive: true });
   const filePath = path.join(historyDir, `${session.sessionId}.json`);
-  await fs.writeFile(filePath, JSON.stringify(session, null, 2), 'utf8');
+  const json = JSON.stringify(session, null, 2);
+  // Swap in a finished copy so quitting mid-write can't corrupt the existing journal
+  const tempPath = `${filePath}.tmp`;
+  await fs.writeFile(tempPath, json, 'utf8');
+  try {
+    await fs.rename(tempPath, filePath);
+  } catch {
+    // Windows refuses to replace a file another process (e.g. antivirus) has open
+    await fs.writeFile(filePath, json, 'utf8');
+    await fs.rm(tempPath, { force: true });
+  }
   return filePath;
 }
 
@@ -113,7 +124,8 @@ export async function undoSession(
       trashedPaths.push(record.sourcePath);
       trashedItems.push({
         sourcePath: record.sourcePath,
-        trashedPath: record.trashedPath
+        trashedPath: record.trashedPath,
+        trashedFileId: record.trashedFileId
       });
       continue;
     }

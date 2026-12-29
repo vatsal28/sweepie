@@ -1,0 +1,20 @@
+// Sweepie macOS Trash Bridge
+// Moves one item to the Trash with NSFileManager and prints where it ended up.
+// macOS renames items whose name is already taken in the Trash, and apps without Full Disk
+// Access cannot list ~/.Trash, so this is the only reliable way to learn the final path.
+// Usage: osascript -l JavaScript trashItem.jxa /path/to/item
+ObjC.import('Foundation');
+
+function run(argv) {
+  // Out-params must be $() here: reading them back from Ref() crashes osascript.
+  const resultingUrl = $();
+  const error = $();
+  const ok = $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(
+    $.NSURL.fileURLWithPath(argv[0]),
+    resultingUrl,
+    error
+  );
+  return JSON.stringify({
+    trashedPath: ok && !resultingUrl.isNil() ? ObjC.unwrap(resultingUrl.path) : null
+  });
+}

@@ -339,10 +339,11 @@ export function registerIpcHandlers(windows: AppWindows): {
             });
             await delay(140);
           }
+        }).finally(() => {
+          activeAbort = null;
         });
 
         const wasCancelled = signal.aborted;
-        activeAbort = null;
         suppressWatcherUntil = Date.now() + 2500;
 
         // Update knownFiles so our own folder creation & file moves don't re-trigger
@@ -704,10 +705,11 @@ export function registerIpcHandlers(windows: AppWindows): {
         });
         await delay(140);
       }
+    }).finally(() => {
+      activeAbort = null;
     });
 
     const wasCancelled = signal.aborted;
-    activeAbort = null;
     suppressWatcherUntil = Date.now() + 2000;
     await startDesktopWatcher();
 
@@ -948,13 +950,13 @@ export function registerIpcHandlers(windows: AppWindows): {
     return { arrangedCount: isAutoArrange ? 0 : positionedTotal, autoArrange: isAutoArrange };
   });
 
+  const requestSweepStop = () => {
+    activeAbort?.abort();
+    arrivalWaiter?.resolve();
+  };
+
   ipcMain.handle('sweepie:cancel-sweep', async () => {
-    if (activeAbort) {
-      activeAbort.abort();
-    }
-    if (arrivalWaiter) {
-      arrivalWaiter.resolve();
-    }
+    requestSweepStop();
     sendToOverlay({ type: 'reset-idle' });
   });
 
@@ -962,7 +964,16 @@ export function registerIpcHandlers(windows: AppWindows): {
     return listUndoSessions();
   });
 
+  /** The running sweep is already in the Undo journal, so it has to stop before anything is undone. */
+  const stopActiveSweep = async () => {
+    while (activeAbort !== null) {
+      requestSweepStop();
+      await delay(50);
+    }
+  };
+
   const performFullUndo = async (sessionId: string) => {
+    await stopActiveSweep();
     suppressWatcherUntil = Date.now() + 7000;
     const result = await undoSession(sessionId, undefined, {
       restoreTrashFn: restoreFromSystemTrash,
@@ -1000,6 +1011,7 @@ export function registerIpcHandlers(windows: AppWindows): {
   });
 
   const handleUndoLastSweep = async () => {
+    await stopActiveSweep();
     const sessions = await listUndoSessions();
     const target = sessions.find(
       (s) =>

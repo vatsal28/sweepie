@@ -98,6 +98,11 @@ export interface SweepSettings {
   ignorePatterns: string[];
 }
 
+export interface TrashedLocation {
+  trashedPath: string;
+  trashedFileId?: string;
+}
+
 export interface UndoRecord {
   actionId: string;
   kind: ActionKind;
@@ -105,6 +110,8 @@ export interface UndoRecord {
   targetPath?: string;
   /** Recorded path inside OS Trash (e.g. ~/.Trash on macOS) for exact Full Undo restore. */
   trashedPath?: string;
+  /** Identity of the trashed item, so Undo never restores a different file from the same path. */
+  trashedFileId?: string;
   status: 'moved' | 'trashed' | 'failed';
   error?: string;
 }
