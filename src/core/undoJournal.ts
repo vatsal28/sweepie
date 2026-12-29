@@ -3,6 +3,8 @@ import path from 'node:path';
 import { getHistoryDir } from './config';
 import type { SavedIconPosition, UndoResult, UndoSession } from './types';
 
+const SAVE_ATTEMPTS = 5;
+
 export interface TrashedItemRef {
   sourcePath: string;
   trashedPath?: string;
@@ -50,15 +52,20 @@ export async function saveUndoSession(
   const json = JSON.stringify(session, null, 2);
   // Swap in a finished copy so quitting mid-write can't corrupt the existing journal
   const tempPath = `${filePath}.tmp`;
-  await fs.writeFile(tempPath, json, 'utf8');
-  try {
-    await fs.rename(tempPath, filePath);
-  } catch {
-    // Windows refuses to replace a file another process (e.g. antivirus) has open
-    await fs.writeFile(filePath, json, 'utf8');
-    await fs.rm(tempPath, { force: true });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.writeFile(tempPath, json, 'utf8');
+      await fs.rename(tempPath, filePath);
+      return filePath;
+    } catch (err) {
+      // Windows refuses to replace a file another process (e.g. antivirus) briefly has open
+      if (attempt === SAVE_ATTEMPTS) {
+        await fs.rm(tempPath, { force: true }).catch(() => undefined);
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, attempt * 100));
+    }
   }
-  return filePath;
 }
 
 export async function listUndoSessions(

@@ -109,7 +109,13 @@ export async function executeSweepActions(
     records.push(record);
     // Sweeps can run for minutes, so journal every action as it lands: quitting or crashing
     // part-way must never leave moved files without an Undo.
-    await saveUndoSession(buildSession(), historyDir);
+    try {
+      await saveUndoSession(buildSession(), historyDir);
+    } catch (err) {
+      throw new Error(
+        `Stopped after "${action.fileName}" because the undo history could not be saved (${(err as Error).message})`
+      );
+    }
 
     if (onAfterAction) {
       await onAfterAction(action, record, i, selected.length);

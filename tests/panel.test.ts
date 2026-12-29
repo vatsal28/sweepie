@@ -162,6 +162,19 @@ describe('number settings', () => {
     expect(saved.at(-1)?.largeFileMb).toBe(500);
   });
 
+  it('survives clicking another setting straight after typing', async () => {
+    const sound = [...host.querySelectorAll('.toggle-row')]
+      .find((r) => r.textContent?.includes('Sound effects'))!
+      .querySelector('input')!;
+    await type('500');
+    await act(async () => {
+      field().blur();
+      sound.click();
+    });
+    expect(saved.at(-1)).toMatchObject({ largeFileMb: 500, soundEnabled: false });
+    expect(field().value).toBe('500');
+  });
+
   it('applies the minimum only once you finish typing', async () => {
     await type('3');
     expect(field().value).toBe('3');

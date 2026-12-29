@@ -351,7 +351,7 @@ export const OverlayStage: React.FC = () => {
       if (settingsRef.current?.instantQuickSweep) {
         setBusyMode('sweeping');
         setQuickScanPlan(null);
-        void window.sweepie.executeSweep(plan.actions);
+        void window.sweepie.executeSweep(plan.actions).catch(() => undefined);
       } else {
         setBusyMode('none');
         setCharState('idle');
@@ -979,6 +979,12 @@ export const OverlayStage: React.FC = () => {
         setQuickScanPlan(null);
         setShowArrangePrompt(false);
         lastActiveAtRef.current = performance.now();
+        if (cmd.success === false) {
+          // Something is still missing, so keep the message up instead of celebrating
+          setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
+          showBubble(cmd.summaryText || 'Some files could not be restored', 9000);
+          return;
+        }
         setCharState('celebrate');
         showBubble(cmd.summaryText || 'Full Undo complete! ✨', 4200);
         if (settingsRef.current?.soundEnabled) playCelebrateChime();
@@ -1005,7 +1011,8 @@ export const OverlayStage: React.FC = () => {
         setActiveTargetPath(null);
         lastActiveAtRef.current = performance.now();
         setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
-        showBubble('Paused! Taking a breather~', 2200);
+        if (cmd.summaryText) showBubble(cmd.summaryText, 8000);
+        else showBubble('Paused! Taking a breather~', 2200);
       }
     });
 
@@ -1652,7 +1659,7 @@ export const OverlayStage: React.FC = () => {
                     const planToRun = quickScanPlan;
                     setQuickScanPlan(null);
                     setBusyMode('sweeping');
-                    void window.sweepie.executeSweep(planToRun.actions);
+                    void window.sweepie.executeSweep(planToRun.actions).catch(() => undefined);
                   }}
                 >
                   Sweep

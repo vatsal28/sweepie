@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -112,6 +112,8 @@ function formatBytes(bytes: number): string {
 export const PanelApp: React.FC = () => {
   const [tab, setTab] = useState<TabId>('tidy');
   const [settings, setSettings] = useState<SweepSettings | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const [customChars, setCustomChars] = useState<CharacterManifest[]>([]);
   const [plan, setPlan] = useState<SweepPlan | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -217,10 +219,13 @@ export const PanelApp: React.FC = () => {
   const osDesktopLabel = isMac ? 'macOS Desktop' : 'Windows Desktop';
 
   const updateSettings = async (patch: Partial<SweepSettings>) => {
-    if (!settings) return;
-    const next = { ...settings, ...patch };
-    const saved = await window.sweepie.saveSettings(next);
-    setSettings(saved);
+    if (!settingsRef.current) return;
+    // Two changes can land before the first is saved or rendered (leaving a number field by
+    // clicking a toggle), so build on the latest settings rather than the rendered ones.
+    const next = { ...settingsRef.current, ...patch };
+    settingsRef.current = next;
+    setSettings(next);
+    await window.sweepie.saveSettings(next);
     if (patch.mode !== undefined) {
       notify(
         patch.mode === 'sandbox'

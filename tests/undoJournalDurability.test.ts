@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeSweepActions } from '../src/core/executor';
 import type { SweepAction } from '../src/core/types';
 import { listUndoSessions, undoSession } from '../src/core/undoJournal';
@@ -37,6 +37,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(tempBase, { recursive: true, force: true });
 });
 
@@ -79,6 +80,35 @@ describe('undo journal durability', () => {
       }
     });
     expect(recordsOnDisk).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(await fs.readdir(historyDir)).toHaveLength(1);
+  });
+
+  it('rides out a journal file that is briefly locked, e.g. by antivirus', async () => {
+    const locked = () => Promise.reject(Object.assign(new Error('EPERM'), { code: 'EPERM' }));
+    const realRename = fs.rename.bind(fs);
+    const realWrite = fs.writeFile.bind(fs);
+    let lockedAttempts = 2;
+    const isLockedJournal = (target: unknown) =>
+      String(target).startsWith(historyDir) && String(target).endsWith('.json') && lockedAttempts > 0;
+    vi.spyOn(fs, 'rename').mockImplementation((from, to) => {
+      if (!isLockedJournal(to)) return realRename(from, to);
+      lockedAttempts--;
+      return locked();
+    });
+    vi.spyOn(fs, 'writeFile').mockImplementation((file, data, options) =>
+      isLockedJournal(file) ? locked() : realWrite(file, data, options)
+    );
+
+    const session = await executeSweepActions({
+      rootDir: desktopDir,
+      isSandbox: false,
+      actions,
+      historyDir,
+      trashFn: async () => undefined
+    });
+
+    expect(session.records).toHaveLength(6);
+    expect((await listUndoSessions(historyDir))[0].records).toHaveLength(6);
     expect(await fs.readdir(historyDir)).toHaveLength(1);
   });
 });
