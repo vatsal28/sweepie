@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PROTECTED_NAMES } from './config';
 import { findDuplicateGroups, type FileEntryMeta } from './duplicates';
+import { getReclaimableBytes } from './planSummary';
 import { planSortTarget, sanitizeFolderName } from './sorter';
 import { evaluateTrashSuggestion } from './trashAdvisor';
 import type {
@@ -243,9 +244,6 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
   }
 
   const orderedActions = orderActionsAlongPath(actions);
-  const reclaimableBytes = orderedActions
-    .filter((a) => a.kind === 'duplicate' || a.kind === 'trash-suggestion')
-    .reduce((sum, a) => sum + a.sizeBytes, 0);
 
   return {
     scanId,
@@ -255,7 +253,7 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
     totalEntries: rawEntries.length,
     skippedCount,
     actions: orderedActions,
-    reclaimableBytes,
+    reclaimableBytes: getReclaimableBytes(orderedActions),
     usedRealIconCoords: !isSandbox && iconPoints.length > 0
   };
 }

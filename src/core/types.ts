@@ -201,6 +201,11 @@ export interface OverlayCommand {
   };
 }
 
+export type DesktopChangeEvent =
+  | { reason: 'new-file'; fileName: string }
+  | { reason: 'auto-sort'; movedCount: number }
+  | { reason: 'undo' };
+
 export interface SweepProgressEvent {
   phase: 'starting' | 'walking' | 'sweeping' | 'completed' | 'finished' | 'cancelled';
   currentIndex: number;

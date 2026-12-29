@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type {
   ArrangeIconsResult,
   CharacterManifest,
+  DesktopChangeEvent,
   DesktopIconPoint,
   OverlayCommand,
   SweepAction,
@@ -39,7 +40,7 @@ export interface SweepieBridge {
   spawnDustBunny: () => void;
   onOverlayCommand: (listener: (cmd: OverlayCommand) => void) => () => void;
   onSweepProgress: (listener: (event: SweepProgressEvent) => void) => () => void;
-  onDesktopChanged: (listener: (fileName: string) => void) => () => void;
+  onDesktopChanged: (listener: (event: DesktopChangeEvent) => void) => () => void;
   onSettingsChanged: (listener: (settings: SweepSettings) => void) => () => void;
 }
 
@@ -83,8 +84,8 @@ const api: SweepieBridge = {
     return () => ipcRenderer.removeListener('sweepie:sweep-progress', handler);
   },
   onDesktopChanged: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, fileName: string) =>
-      listener(fileName);
+    const handler = (_event: Electron.IpcRendererEvent, ev: DesktopChangeEvent) =>
+      listener(ev);
     ipcRenderer.on('sweepie:desktop-changed', handler);
     return () => ipcRenderer.removeListener('sweepie:desktop-changed', handler);
   },

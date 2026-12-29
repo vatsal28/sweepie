@@ -23,6 +23,7 @@ import { matchesIgnorePattern, scanDesktop } from '../core/scanner';
 import { isTemporaryDownloadFile, planSortTarget } from '../core/sorter';
 import { listUndoSessions, undoSession } from '../core/undoJournal';
 import type {
+  DesktopChangeEvent,
   DesktopIconPoint,
   OverlayCommand,
   SavedIconPosition,
@@ -84,9 +85,9 @@ export function registerIpcHandlers(windows: AppWindows): {
     }
   };
 
-  const notifyPanelDesktopChanged = (fileName: string) => {
+  const notifyPanelDesktopChanged = (event: DesktopChangeEvent) => {
     if (!windows.panel.isDestroyed()) {
-      windows.panel.webContents.send('sweepie:desktop-changed', fileName);
+      windows.panel.webContents.send('sweepie:desktop-changed', event);
     }
   };
 
@@ -357,9 +358,9 @@ export function registerIpcHandlers(windows: AppWindows): {
         if (currentSettings.mode === 'sandbox') {
           await refreshSandboxIcons();
         }
-        notifyPanelDesktopChanged('auto-sort');
-
         const movedRecords = session.records.filter((r) => r.status === 'moved');
+        notifyPanelDesktopChanged({ reason: 'auto-sort', movedCount: movedRecords.length });
+
         if (wasCancelled) {
           sendToOverlay({ type: 'reset-idle' });
         } else if (movedRecords.length > 0) {
@@ -489,7 +490,7 @@ export function registerIpcHandlers(windows: AppWindows): {
               iconPos = await queryRealIconPos(fullPath);
             }
 
-            notifyPanelDesktopChanged(fileName);
+            notifyPanelDesktopChanged({ reason: 'new-file', fileName });
             sendToOverlay({
               type: 'clutter-spotted',
               spottedFile: { fileName, filePath: fullPath, iconPos }
@@ -1039,7 +1040,7 @@ export function registerIpcHandlers(windows: AppWindows): {
       type: 'undo-completed',
       summaryText: summary
     });
-    notifyPanelDesktopChanged('undo');
+    notifyPanelDesktopChanged({ reason: 'undo' });
     return res;
   };
 

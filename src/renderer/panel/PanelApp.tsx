@@ -32,6 +32,8 @@ import type {
   UndoResult,
   UndoSession
 } from '../../core/types';
+import { getReclaimableBytes } from '../../core/planSummary';
+import { NumberField } from './NumberField';
 import {
   BUILTIN_CHARACTERS,
   CharacterAvatar,
@@ -189,13 +191,15 @@ export const PanelApp: React.FC = () => {
         void runScan();
       }
     });
-    const unsubDesktop = window.sweepie.onDesktopChanged((fileName) => {
-      if (fileName === 'undo') {
+    const unsubDesktop = window.sweepie.onDesktopChanged((event) => {
+      if (event.reason === 'new-file') {
+        notify(`Spotted new file "${event.fileName}"! ✨`);
+      } else {
         void refreshHistory();
-        void runScan();
-        return;
       }
-      notify(`Spotted new file "${fileName}"! ✨`);
+      if (event.reason === 'auto-sort' && event.movedCount > 0) {
+        notify(`Auto-sorted ${event.movedCount} new file${event.movedCount === 1 ? '' : 's'}.`);
+      }
       void runScan();
     });
     const unsubSettings = window.sweepie.onSettingsChanged((nextSettings) => {
@@ -540,7 +544,7 @@ export const PanelApp: React.FC = () => {
                 </div>
                 <div className="metric">
                   <span className="metric-num">
-                    {formatBytes(plan?.reclaimableBytes ?? 0)}
+                    {formatBytes(getReclaimableBytes(plan?.actions ?? []))}
                   </span>
                   <span className="metric-label">Reclaimable</span>
                 </div>
@@ -1159,48 +1163,27 @@ export const PanelApp: React.FC = () => {
 
             <section className="settings-section">
               <h4>Trash Suggestion Thresholds</h4>
-              <label className="number-row">
-                <span>Installers older than (days)</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={settings.installerAgeDays}
-                  onChange={(e) =>
-                    void updateSettings({
-                      installerAgeDays: Math.max(1, Number(e.target.value) || 14)
-                    })
-                  }
-                />
-              </label>
-              <label className="number-row">
-                <span>Screenshots older than (days)</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={settings.screenshotAgeDays}
-                  onChange={(e) =>
-                    void updateSettings({
-                      screenshotAgeDays: Math.max(1, Number(e.target.value) || 30)
-                    })
-                  }
-                />
-              </label>
-              <label className="number-row">
-                <span>Large untouched files over (MB)</span>
-                <input
-                  type="number"
-                  min={10}
-                  max={10000}
-                  value={settings.largeFileMb}
-                  onChange={(e) =>
-                    void updateSettings({
-                      largeFileMb: Math.max(10, Number(e.target.value) || 100)
-                    })
-                  }
-                />
-              </label>
+              <NumberField
+                label="Installers older than (days)"
+                min={1}
+                max={365}
+                value={settings.installerAgeDays}
+                onCommit={(installerAgeDays) => void updateSettings({ installerAgeDays })}
+              />
+              <NumberField
+                label="Screenshots older than (days)"
+                min={1}
+                max={365}
+                value={settings.screenshotAgeDays}
+                onCommit={(screenshotAgeDays) => void updateSettings({ screenshotAgeDays })}
+              />
+              <NumberField
+                label="Large untouched files over (MB)"
+                min={10}
+                max={10000}
+                value={settings.largeFileMb}
+                onCommit={(largeFileMb) => void updateSettings({ largeFileMb })}
+              />
             </section>
           </div>
         )}
@@ -1265,16 +1248,23 @@ const ActionSection: React.FC<ActionSectionProps> = ({
       </div>
       <div className="action-list">
         {actions.map((item) => (
-          <label key={item.id} className={`action-row ${item.selected ? 'checked' : ''}`}>
+          // Not a <label>: that would re-fire row clicks on the checkbox and toggle twice.
+          // The checkbox has no handler because its clicks bubble up to the row.
+          <div
+            key={item.id}
+            className={`action-row ${item.selected ? 'checked' : ''}`}
+            onClick={() => onToggle(item.id)}
+          >
             <button
               type="button"
+              role="checkbox"
+              aria-checked={item.selected}
               className="checkbox-btn"
-              onClick={() => onToggle(item.id)}
-              aria-label={`Toggle ${item.fileName}`}
+              aria-label={item.fileName}
             >
               {item.selected ? <CheckSquare size={16} /> : <Square size={16} />}
             </button>
-            <div className="action-body" onClick={() => onToggle(item.id)}>
+            <div className="action-body">
               <div className="action-filename">{item.fileName}</div>
               <div className="action-reason">
                 {item.reason}
@@ -1286,7 +1276,7 @@ const ActionSection: React.FC<ActionSectionProps> = ({
             <div className="action-size">
               {item.isDirectory ? 'Folder' : formatBytes(item.sizeBytes)}
             </div>
-          </label>
+          </div>
         ))}
       </div>
     </section>
