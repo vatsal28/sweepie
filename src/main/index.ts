@@ -15,6 +15,8 @@ import {
 
 // Otherwise menus say "About sweepie" when running from source
 app.setName('Sweepie');
+// Matches the installer's shortcut, so a pinned Sweepie and a running one share a taskbar button
+if (app.isPackaged) app.setAppUserModelId('com.sweepie.desktop');
 
 const isQuittingRef = { value: false };
 let tray: Tray | null = null;

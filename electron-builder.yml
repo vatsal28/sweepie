@@ -29,7 +29,6 @@ mac:
     NSDesktopFolderUsageDescription: "Sweepie needs access to your Desktop folder to scan, sort, and tidy files with your companion."
     NSAppleEventsUsageDescription: "Sweepie asks Finder for your Desktop icon positions so your companion can walk directly to each icon and restore positions on Undo."
 win:
-  signAndEditExecutable: false
   target:
     - target: nsis
       arch:
@@ -38,8 +37,12 @@ win:
       arch:
         - x64
 nsis:
+  artifactName: ${productName}-Setup-${version}.${ext}
   oneClick: false
   allowToChangeInstallationDirectory: true
-  createDesktopShortcut: true
+  # Sweepie clears the desktop, so it shouldn't add to it
+  createDesktopShortcut: false
   createStartMenuShortcut: true
   shortcutName: Sweepie
+portable:
+  artifactName: ${productName}-Portable-${version}.${ext}

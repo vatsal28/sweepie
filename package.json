@@ -1,7 +1,7 @@
 {
   "name": "sweepie",
-  "version": "0.1.0",
-  "description": "Cute animated open-source desktop organizer for Windows & macOS with pluggable 32-bit pixel-art companions (Harry Potter, Mochi, Neko, Dexter, Elliot, Byte & Clippy).",
+  "version": "0.2.0",
+  "description": "A small pixel-art companion that tidies your desktop, for macOS and Windows.",
   "license": "MIT",
   "author": "Sweepie Contributors",
   "main": "dist-electron/main/index.js",

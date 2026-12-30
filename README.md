@@ -47,6 +47,10 @@ npm run package:mac
 npm run package:win
 ```
 
+On Windows, turn on **Developer Mode** in Settings first. The packaging tool unpacks files that Windows otherwise only lets an administrator create.
+
+Pushing a `release/…` branch builds the Windows installer on GitHub, installs it and tests the installed app. The files are on the run's page under **Artifacts**. Nothing is published.
+
 ## Creating a Custom Character Pack
 
 You don't need to touch the source code.

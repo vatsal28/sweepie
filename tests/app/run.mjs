@@ -1,5 +1,7 @@
 // Drives the real app through a first launch and a real sweep, saving a picture of every step.
 // Run `npm run build` first, then `npm run test:app`. Pictures go to test-results/app.
+// Set SWEEPIE_TEST_APP to an installed Sweepie to check that instead. It can't be given a temporary
+// Desktop, so nothing real is swept.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,6 +14,7 @@ import { _electron as electron } from 'playwright-core';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pictures = path.join(here, '../../test-results/app');
 const isWindows = process.platform === 'win32';
+const installedApp = process.env.SWEEPIE_TEST_APP;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** What the current check has found so far. GitHub shows ten notes per step, so each check gets one. */
@@ -27,8 +30,11 @@ async function open(scheme, scale, savedSettings) {
     fs.writeFileSync(path.join(home, '.sweepie/settings.json'), JSON.stringify(savedSettings));
   }
   const app = await electron.launch({
-    executablePath: createRequire(import.meta.url)('electron'),
-    args: [path.join(here, 'launch.cjs'), `--force-device-scale-factor=${scale}`],
+    executablePath: installedApp ?? createRequire(import.meta.url)('electron'),
+    args: [
+      installedApp ? `--user-data-dir=${path.join(home, 'user-data')}` : path.join(here, 'launch.cjs'),
+      `--force-device-scale-factor=${scale}`
+    ],
     env: {
       ...process.env,
       HOME: home,
@@ -62,6 +68,21 @@ async function open(scheme, scale, savedSettings) {
   };
   const settings = () => JSON.parse(fs.readFileSync(path.join(home, '.sweepie/settings.json'), 'utf8'));
   return { app, home, desktop, panel, overlay, picture, settings, pageErrors };
+}
+
+/** What only shows up once the app is packaged: its version, and scripts that live beside it. */
+async function checkInstalled({ app, panel }) {
+  const facts = await app.evaluate(({ app: electronApp }) => ({
+    name: electronApp.getName(),
+    version: electronApp.getVersion(),
+    isPackaged: electronApp.isPackaged
+  }));
+  report('Installed app', JSON.stringify(facts));
+  assert.ok(facts.isPackaged);
+  if (!isWindows) return;
+  const { usedRealIconCoords, totalEntries } = await panel.evaluate(() => window.sweepie.scanDesktop());
+  report('Desktop icons', `${totalEntries} found, positions read: ${usedRealIconCoords}`);
+  assert.ok(usedRealIconCoords, 'the script that reads icon positions was packaged');
 }
 
 /**
@@ -314,6 +335,7 @@ async function check(name, scheme, scale, steps, savedSettings) {
 for (const [scheme, scale] of [['light', 1], ['dark', 1.5]]) {
   await check('Whole run', scheme, scale, async (run) => {
     await welcome(run);
+    if (installedApp) return checkInstalled(run);
     if (!isWindows) return;
     await realSweep(run);
     await lookAround(run, scheme);

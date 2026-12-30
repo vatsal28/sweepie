@@ -1,0 +1,40 @@
+# Builds the Windows installer, installs it, tests the installed app and keeps the files on the run's
+# page. Publishes nothing.
+name: Windows installer
+
+on:
+  push:
+    branches: ['release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package:win -- --publish never
+      - run: ./tests/app/install.ps1
+        shell: pwsh
+      - run: npm run test:app
+      - run: ./tests/app/install.ps1 -Remove
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sweepie-Setup
+          path: release/Sweepie-Setup-*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sweepie-Portable
+          path: release/Sweepie-Portable-*.exe
+          if-no-files-found: error
