@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/windows-parity]
   pull_request:
     branches: [main]
 
@@ -16,6 +16,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Old undo diagnosis (temporary)
+        shell: powershell
+        run: |
+          $n = @('["a","b"]' | ConvertFrom-Json).Count
+          Write-Output "::notice title=Old undo script::A list of 2 files arrived as $n item(s); PowerShell $($PSVersionTable.PSVersion); output code page $([Console]::OutputEncoding.CodePage)"
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run test:app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screens
+          path: test-results/app
