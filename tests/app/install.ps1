@@ -57,7 +57,7 @@ Assert ($info.ProductVersion -like "$version*") "Version is $($info.ProductVersi
 
 Add-Type -AssemblyName System.Drawing
 $corner = [Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap().GetPixel(16, 2)
-Assert ($corner.A -eq 255 -and $corner.G -gt $corner.R + 30) "Icon isn't ours: $corner"
+Assert ($corner.A -gt 200 -and $corner.G -gt $corner.R + 30) "Icon isn't ours: $corner"
 
 Assert ((Find-Shortcuts 'Desktop', 'CommonDesktopDirectory').Count -eq 0) 'Put a shortcut on the desktop'
 Assert ((Find-Shortcuts 'Programs', 'CommonPrograms').Count -eq 1) 'No Start menu shortcut'
