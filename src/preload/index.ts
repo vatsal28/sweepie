@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AccessKind } from '../main/access';
+import { LOCALE_ARGUMENT } from '../core/regionalLocale';
+import type { ReminderAnswer } from '../core/reminders';
 import type {
   ArrangeIconsResult,
   CharacterManifest,
@@ -16,6 +18,8 @@ import type {
 
 export interface SweepieBridge {
   platform: NodeJS.Platform;
+  /** For writing dates and times. Undefined means the browser's own. */
+  locale?: string;
   getSettings: () => Promise<SweepSettings>;
   saveSettings: (settings: SweepSettings) => Promise<SweepSettings>;
   scanDesktop: () => Promise<SweepPlan>;
@@ -44,6 +48,7 @@ export interface SweepieBridge {
   summonCompanion: () => void;
   notifyPetted: (tickled: boolean) => void;
   demonstrateNewFile: () => Promise<string | null>;
+  answerReminder: (id: string, answer: ReminderAnswer) => void;
   onOverlayCommand: (listener: (cmd: OverlayCommand) => void) => () => void;
   onSweepProgress: (listener: (event: SweepProgressEvent) => void) => () => void;
   onDesktopChanged: (listener: (event: DesktopChangeEvent) => void) => () => void;
@@ -61,6 +66,9 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 const api: SweepieBridge = {
   platform: process.platform,
+  locale: process.argv
+    .find((arg) => arg.startsWith(LOCALE_ARGUMENT))
+    ?.slice(LOCALE_ARGUMENT.length),
   getSettings: () => ipcRenderer.invoke('sweepie:get-settings'),
   saveSettings: (settings) => ipcRenderer.invoke('sweepie:save-settings', settings),
   scanDesktop: () => ipcRenderer.invoke('sweepie:scan-desktop'),
@@ -91,6 +99,7 @@ const api: SweepieBridge = {
   summonCompanion: () => ipcRenderer.send('sweepie:summon-companion'),
   notifyPetted: (tickled) => ipcRenderer.send('sweepie:companion-petted', tickled),
   demonstrateNewFile: () => ipcRenderer.invoke('sweepie:demonstrate-new-file'),
+  answerReminder: (id, answer) => ipcRenderer.send('sweepie:answer-reminder', id, answer),
   onOverlayCommand: (listener) => subscribe('sweepie:overlay-command', listener),
   onSweepProgress: (listener) => subscribe('sweepie:sweep-progress', listener),
   onDesktopChanged: (listener) => subscribe('sweepie:desktop-changed', listener),

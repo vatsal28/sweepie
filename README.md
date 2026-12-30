@@ -14,6 +14,8 @@ Sweepie tidies your desktop. A small pixel-art companion walks over to each file
 
 There are seven companions, and you can [add your own](#creating-a-custom-character-pack). Drag one anywhere, point at it for controls, or right-click it for the menu. Quiet Mode puts it to sleep.
 
+It can also remind you of things. Open **Reminders** to switch on the one for drinking water, or add your own, either every so often or at a set time each day.
+
 ## Quick Start (Development)
 
 Requirements: **Node.js 20+** on **macOS** or **Windows 10/11**.

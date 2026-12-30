@@ -18,10 +18,14 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const report = (title, detail) =>
   console.log(process.env.GITHUB_ACTIONS ? `::notice title=${title}::${detail}` : `${title}: ${detail}`);
 
-async function open(scheme, scale) {
+async function open(scheme, scale, savedSettings) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sweepie-home-'));
   const desktop = path.join(home, 'Desktop');
   fs.mkdirSync(desktop);
+  if (savedSettings) {
+    fs.mkdirSync(path.join(home, '.sweepie'));
+    fs.writeFileSync(path.join(home, '.sweepie/settings.json'), JSON.stringify(savedSettings));
+  }
   const app = await electron.launch({
     executablePath: createRequire(import.meta.url)('electron'),
     args: [path.join(here, 'launch.cjs'), `--force-device-scale-factor=${scale}`],
@@ -51,11 +55,11 @@ async function open(scheme, scale) {
   let count = 0;
   const picture = async (name, page = panel) => {
     await wait(350);
-    const file = `${scheme}-${String(++count).padStart(2, '0')}-${name}.png`;
+    const file = `${scheme}-${scale}x-${String(++count).padStart(2, '0')}-${name}.png`;
     await page.screenshot({ path: path.join(pictures, file) });
   };
   const settings = () => JSON.parse(fs.readFileSync(path.join(home, '.sweepie/settings.json'), 'utf8'));
-  return { app, home, desktop, panel, overlay, picture, settings, pageErrors, scheme };
+  return { app, home, desktop, panel, overlay, picture, settings, pageErrors };
 }
 
 /** The whole screen, because the title bar and the window's own effects aren't part of the page. */
@@ -176,10 +180,10 @@ async function realSweep({ panel, picture, desktop }) {
   report('Real sweep and undo', `${before.join(', ')} all back where they were`);
 }
 
-async function lookAround({ app, panel, overlay, picture, scheme }) {
+async function lookAround({ app, panel, overlay, picture }, scheme) {
   screenPicture(`${scheme}-screen`);
   const cutOff = {};
-  for (const name of ['Desktop', 'History', 'Companion', 'Settings']) {
+  for (const name of ['Desktop', 'History', 'Reminders', 'Companion', 'Settings']) {
     await panel.click(`.sidebar nav button:has-text("${name}")`);
     await picture(name.toLowerCase());
     cutOff[name] = await findCutOff(panel);
@@ -208,24 +212,54 @@ async function lookAround({ app, panel, overlay, picture, scheme }) {
   report('Window', JSON.stringify(facts));
 }
 
+/** Settings with a reminder that comes every six seconds, so the test needn't wait an hour. */
+const QUICK_REMINDER = {
+  onboardingDone: true,
+  mode: 'sandbox',
+  startHiddenToCompanion: false,
+  reminders: [
+    { id: 'water', text: 'Drink some water', isOn: false, when: { kind: 'every', minutes: 0.1 } }
+  ]
+};
+
+async function reminder({ panel, overlay, picture }) {
+  await panel.click('.sidebar nav button:has-text("Reminders")');
+  await panel.click('[role=switch]');
+  await picture('reminders');
+  const prompt = overlay.locator('.companion-prompt', { hasText: 'Drink some water' });
+  const height = async () => (await overlay.locator('.companion-hitbox').boundingBox()).y;
+  const home = await height();
+  await prompt.waitFor({ timeout: 20_000 });
+  await wait(4000); // Time to walk over
+  assert.ok((await height()) < home - 100, 'the companion walks over');
+  await picture('reminder', overlay);
+  await prompt.locator('.btn-default').click();
+  await prompt.waitFor({ state: 'detached', timeout: 3000 });
+  await wait(4000);
+  assert.ok(Math.abs((await height()) - home) < 5, 'and goes home again');
+  await prompt.waitFor({ timeout: 20_000 });
+  await prompt.locator('.btn:not(.btn-default)').click();
+  await prompt.waitFor({ state: 'detached', timeout: 3000 });
+  await wait(12_000);
+  assert.equal(await prompt.count(), 0, 'putting it off lasts ten minutes');
+  report('Reminder', 'came, was answered, came again and was put off');
+}
+
 fs.rmSync(pictures, { recursive: true, force: true });
 fs.mkdirSync(pictures, { recursive: true });
-for (const [scheme, scale] of [['light', 1], ['dark', 1.5]]) {
-  const run = await open(scheme, scale);
+
+async function check(name, scheme, scale, steps, savedSettings) {
+  const run = await open(scheme, scale, savedSettings);
   try {
-    await welcome(run);
-    if (isWindows) {
-      await realSweep(run);
-      await lookAround(run);
-    }
+    await steps(run);
     assert.deepEqual(run.pageErrors, []);
-    report(`Whole run, ${scheme} at ${scale * 100}%`, 'passed');
+    report(`${name}, ${scheme} at ${scale * 100}%`, 'passed');
   } catch (err) {
     await run.picture('failed').catch(() => undefined);
     const heading = await run.panel.textContent('h1').catch(() => 'no window');
     const problem = await run.panel.locator('[role=alert]').allTextContents().catch(() => []);
     const line = `${err.message} | on “${heading}” | shown: ${problem.join(' ')} | page errors: ${run.pageErrors.join(' ')}`;
-    console.log(`::error title=App test (${scheme})::${line.replace(/\s*\n\s*/g, ' ')}`);
+    console.log(`::error title=${name} (${scheme})::${line.replace(/\s*\n\s*/g, ' ')}`);
     process.exitCode = 1;
   } finally {
     await run.app.evaluate(({ app }) => app.exit()).catch(() => undefined);
@@ -233,3 +267,13 @@ for (const [scheme, scale] of [['light', 1], ['dark', 1.5]]) {
     fs.rmSync(run.home, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   }
 }
+
+for (const [scheme, scale] of [['light', 1], ['dark', 1.5]]) {
+  await check('Whole run', scheme, scale, async (run) => {
+    await welcome(run);
+    if (!isWindows) return;
+    await realSweep(run);
+    await lookAround(run, scheme);
+  });
+}
+await check('Reminders', 'light', 2, reminder, QUICK_REMINDER);

@@ -391,7 +391,8 @@ progress::-webkit-progress-value {
 }
 
 input[type='text'],
-input[type='number'] {
+input[type='number'],
+input[type='time'] {
   width: 180px;
   height: 22px;
   padding: 0 6px;
@@ -543,6 +544,10 @@ select {
   margin-bottom: 8px;
 }
 
+.sheet select {
+  width: 180px;
+}
+
 .sheet p {
   margin-bottom: 8px;
   text-align: right;
@@ -558,6 +563,15 @@ select {
 
 .sheet-buttons .btn {
   min-width: 68px;
+}
+
+.sheet-delete {
+  margin-right: auto;
+}
+
+.reminder-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Companion */

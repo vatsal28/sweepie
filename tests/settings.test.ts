@@ -13,6 +13,13 @@ beforeEach(async () => {
 });
 afterEach(() => fs.rm(dir, { recursive: true, force: true }));
 
+it('offers the water reminder once, switched off, and not again after you delete it', async () => {
+  await fs.writeFile(file, JSON.stringify({ mode: 'real' }));
+  expect((await loadSettings(file)).reminders).toMatchObject([{ id: 'water', isOn: false }]);
+  await fs.writeFile(file, JSON.stringify({ mode: 'real', reminders: [] }));
+  expect((await loadSettings(file)).reminders).toEqual([]);
+});
+
 describe('who sees the welcome', () => {
   it('a new user does, with practice files and nothing automatic', async () => {
     expect(await loadSettings(file)).toMatchObject({

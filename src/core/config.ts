@@ -71,7 +71,10 @@ export const DEFAULT_SETTINGS: SweepSettings = {
   reviewFolderName: 'For Review',
   sortUncheckedTrashSuggestions: true,
   customRules: DEFAULT_SORT_RULES,
-  ignorePatterns: []
+  ignorePatterns: [],
+  reminders: [
+    { id: 'water', text: 'Drink some water', isOn: false, when: { kind: 'every', minutes: 60 } }
+  ]
 };
 
 /** Settings saved before the welcome existed belong to people who already know their way around. */
@@ -116,7 +119,8 @@ export async function loadSettings(settingsPath = getSettingsPath()): Promise<Sw
         Array.isArray(parsed.customRules) && parsed.customRules.length > 0
           ? parsed.customRules
           : DEFAULT_SORT_RULES,
-      ignorePatterns: Array.isArray(parsed.ignorePatterns) ? parsed.ignorePatterns : []
+      ignorePatterns: Array.isArray(parsed.ignorePatterns) ? parsed.ignorePatterns : [],
+      reminders: Array.isArray(parsed.reminders) ? parsed.reminders : DEFAULT_SETTINGS.reminders
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

@@ -69,6 +69,14 @@ export interface SortRule {
   namePrefixes?: string[];
 }
 
+export interface Reminder {
+  id: string;
+  text: string;
+  isOn: boolean;
+  /** `time` is "HH:MM" on a 24-hour clock. */
+  when: { kind: 'every'; minutes: number } | { kind: 'daily'; time: string };
+}
+
 export interface SweepSettings {
   /** False until someone finishes or skips the welcome. */
   onboardingDone: boolean;
@@ -98,6 +106,7 @@ export interface SweepSettings {
   sortUncheckedTrashSuggestions: boolean;
   customRules: SortRule[];
   ignorePatterns: string[];
+  reminders: Reminder[];
 }
 
 export interface TrashedLocation {
@@ -185,7 +194,8 @@ export interface OverlayCommand {
     | 'reset-idle'
     | 'summon'
     | 'spawn-dust-bunny'
-    | 'clutter-spotted';
+    | 'clutter-spotted'
+    | 'set-reminder';
   characterId?: string;
   settings?: SweepSettings;
   sandboxIcons?: DesktopIconPoint[];
@@ -194,6 +204,8 @@ export interface OverlayCommand {
   stepIndex?: number;
   totalSteps?: number;
   success?: boolean;
+  /** Missing when there is nothing to say any more. */
+  reminder?: Reminder;
   /** Where to come when called. */
   summonPos?: { x: number; y: number };
   summaryText?: string;

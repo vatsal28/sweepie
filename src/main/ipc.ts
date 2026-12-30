@@ -42,6 +42,7 @@ import {
 } from '../platform/desktopBridge';
 import { explainReadError } from './access';
 import { DesktopWorkQueue } from './desktopWorkQueue';
+import { startReminders } from './reminders';
 import { focusPanelWindow, type AppWindows } from './windows';
 
 function delay(ms: number): Promise<void> {
@@ -83,6 +84,15 @@ export function registerIpcHandlers(windows: AppWindows): {
     if (!windows.overlay.isDestroyed()) {
       windows.overlay.webContents.send('sweepie:overlay-command', cmd);
     }
+  };
+
+  const reminders = startReminders({ sendToOverlay, isBusy: () => desktopWork.busy });
+  void loadSettings().then(reminders.useSettings);
+
+  /** Everything outside the main window that follows the settings. */
+  const applySettings = (settings: SweepSettings) => {
+    sendToOverlay({ type: 'set-settings', settings });
+    reminders.useSettings(settings);
   };
 
   const sendProgress = (ev: SweepProgressEvent) => {
@@ -608,7 +618,7 @@ export function registerIpcHandlers(windows: AppWindows): {
   ipcMain.handle('sweepie:save-settings', async (_event, next: SweepSettings) => {
     const prev = await loadSettings();
     const saved = await saveSettings(next);
-    sendToOverlay({ type: 'set-settings', settings: saved });
+    applySettings(saved);
     sendToOverlay({ type: 'set-character', characterId: saved.activeCharacterId });
     await refreshSandboxIcons();
     if (prev.mode !== saved.mode) {
@@ -1116,7 +1126,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     const updated: SweepSettings = { ...current, activeCharacterId: characterId };
     await saveSettings(updated);
     sendToOverlay({ type: 'set-character', characterId });
-    sendToOverlay({ type: 'set-settings', settings: updated });
+    applySettings(updated);
     notifyPanelSettingsChanged(updated);
   };
 
@@ -1148,7 +1158,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     const current = await loadSettings();
     const updated: SweepSettings = { ...current, quietMode: !current.quietMode };
     await saveSettings(updated);
-    sendToOverlay({ type: 'set-settings', settings: updated });
+    applySettings(updated);
     notifyPanelSettingsChanged(updated);
   };
 
@@ -1160,6 +1170,9 @@ export function registerIpcHandlers(windows: AppWindows): {
     },
     resetSandbox: handleResetSandbox,
     sendToOverlay,
-    dispose: stopDesktopWatcher
+    dispose: () => {
+      stopDesktopWatcher();
+      reminders.dispose();
+    }
   };
 }

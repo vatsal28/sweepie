@@ -5,10 +5,12 @@ import type {
   CharacterState,
   DesktopIconPoint,
   OverlayCommand,
+  Reminder,
   SweepAction,
   SweepPlan,
   SweepSettings
 } from '../../core/types';
+import { SNOOZE_MINUTES, type ReminderAnswer } from '../../core/reminders';
 import {
   BUILTIN_CHARACTERS,
   CharacterAvatar,
@@ -139,6 +141,8 @@ export const OverlayStage: React.FC = () => {
   const [showArrangePrompt, setShowArrangePrompt] = useState(false);
   const [arrangingIcons, setArrangingIcons] = useState(false);
   const [quickScanPlan, setQuickScanPlan] = useState<SweepPlan | null>(null);
+  const [reminder, setReminder] = useState<Reminder | null>(null);
+  const reminderRef = useRef<Reminder | null>(null);
   const [busyMode, setBusyMode] = useState<'none' | 'scanning' | 'sweeping' | 'undoing'>('none');
   const [carriedLabel, setCarriedLabel] = useState<string | null>(null);
   const [sandboxIcons, setSandboxIcons] = useState<DesktopIconPoint[]>([]);
@@ -197,7 +201,7 @@ export const OverlayStage: React.FC = () => {
 
   const hoveredRef = useRef(false);
   const hasOpenPromptRef = useRef(false);
-  hasOpenPromptRef.current = Boolean(quickScanPlan || showArrangePrompt);
+  hasOpenPromptRef.current = Boolean(quickScanPlan || showArrangePrompt || reminder);
 
   const isSweepingRef = useRef(false);
   const dustBunnyRef = useRef<DustBunny | null>(null);
@@ -547,6 +551,34 @@ export const OverlayStage: React.FC = () => {
     };
   }, [quickScanPlan, showArrangePrompt]);
 
+  /** Walks over with a reminder, and back home once it is answered. */
+  const bringReminder = useCallback(
+    (next: Reminder | null) => {
+      const previous = reminderRef.current;
+      reminderRef.current = next;
+      setReminder(next);
+      if (previous?.id === next?.id || isSweepingRef.current || dragRef.current.dragging) return;
+      clearIdleTimers();
+      clearDustBunny();
+      setShowPillBar(false);
+      lastActiveAtRef.current = performance.now();
+      nextPatrolAtRef.current = performance.now() + 14_000;
+      if (next && settingsRef.current?.soundEnabled) playBoop();
+      if (prefersReducedMotion()) {
+        setCharState('idle');
+        return;
+      }
+      setCharState('walk');
+      targetRef.current = {
+        ...(next
+          ? { x: window.innerWidth * 0.45, y: window.innerHeight * 0.52 }
+          : homePosRef.current),
+        onArrive: () => setCharState('idle')
+      };
+    },
+    [clearDustBunny, clearIdleTimers]
+  );
+
   // Listen to IPC commands from Main Process
   useEffect(() => {
     const unsub = window.sweepie.onOverlayCommand((cmd: OverlayCommand) => {
@@ -622,6 +654,7 @@ export const OverlayStage: React.FC = () => {
           }
         };
       }
+      if (cmd.type === 'set-reminder') bringReminder(cmd.reminder ?? null);
       if (cmd.type === 'spawn-dust-bunny') {
         triggerDustBunnyHunt(true);
       }
@@ -1017,7 +1050,7 @@ export const OverlayStage: React.FC = () => {
     });
 
     return () => unsub();
-  }, [clearDustBunny, clearIdleTimers, handleQuickSweepClick, pinDockBriefly, showBubble, spawnBurst, triggerDustBunnyHunt]);
+  }, [bringReminder, clearDustBunny, clearIdleTimers, handleQuickSweepClick, pinDockBriefly, showBubble, spawnBurst, triggerDustBunnyHunt]);
 
   // Idle Director Heartbeat: Taskbar Stroll Patrol, Dust-Bunny Hunt, & Cozy Auto-Nap
   useEffect(() => {
@@ -1559,6 +1592,24 @@ export const OverlayStage: React.FC = () => {
               </button>
               <button type="button" className="btn btn-default" onClick={startLiningUp}>
                 {buttonLabel('Line Up')}
+              </button>
+            </AnswerButtons>
+          </div>
+        </div>
+      );
+    }
+    if (reminder) {
+      const answer = (choice: ReminderAnswer) => window.sweepie.answerReminder(reminder.id, choice);
+      return (
+        <div className="callout companion-prompt" role="alert">
+          <p>{reminder.text}</p>
+          <div>
+            <AnswerButtons>
+              <button type="button" className="btn" onClick={() => answer('later')}>
+                {buttonLabel(`In ${SNOOZE_MINUTES} Minutes`)}
+              </button>
+              <button type="button" className="btn btn-default" onClick={() => answer('done')}>
+                Done
               </button>
             </AnswerButtons>
           </div>

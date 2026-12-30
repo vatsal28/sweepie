@@ -19,6 +19,7 @@ sweepie/
 │   │   ├── trashAdvisor.ts  # Non-destructive stale clutter heuristics
 │   │   ├── scanner.ts       # Directory scanner + nearest-neighbor icon route ordering
 │   │   ├── executor.ts      # Path-contained safe executor + animation sync hooks
+│   │   ├── reminders.ts     # When each reminder is due (clock times, so it survives sleep)
 │   │   ├── undoJournal.ts   # Full 1-Click Undo (moved files, Trash restore, icon positions)
 │   │   └── sandbox.ts       # Safe Mock Desktop Sandbox generator
 │   ├── platform/            # OS-specific bridges (Windows Shell COM; add macOS equivalents here)
@@ -37,7 +38,7 @@ sweepie/
 │       ├── characters/               # Character registry, SpriteSheetRenderer, SVG Classic rigs
 │       ├── overlay/                  # Transparent click-through desktop companion stage & idle engine
 │       ├── welcome/                  # First launch: companion, petting, practice sweep, a new file arriving, macOS access, when to tidy
-│       ├── panel/                    # Main window (Desktop, History, Companion, Settings)
+│       ├── panel/                    # Main window (Desktop, History, Reminders, Companion, Settings)
 │       └── utils/sound.ts            # Zero-dependency Web Audio sound synthesizer
 ├── assets/
 │   └── master-sheets/       # Original 1024x1024 4x4 chroma-keyed master sprite sheets (re-sliceable at any DPI)

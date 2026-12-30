@@ -1,7 +1,8 @@
 import React from 'react';
 import type { UndoSession } from '../../core/types';
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const describeDate = (date: string) =>
+  new Date(date).toLocaleString(window.sweepie.locale, { dateStyle: 'medium', timeStyle: 'short' });
 
 interface HistoryViewProps {
   history: UndoSession[];
@@ -37,7 +38,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         return (
           <div key={session.sessionId} className="form-row history-row">
             <span className="form-label">
-              {dateFormat.format(new Date(session.executedAt))}
+              {describeDate(session.executedAt)}
               <small>{details.join(', ')}</small>
             </span>
             {session.undoneAt ? (

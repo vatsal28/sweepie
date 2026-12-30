@@ -1,5 +1,6 @@
 import { app, BrowserWindow, nativeTheme, screen, systemPreferences } from 'electron';
 import path from 'node:path';
+import { LOCALE_ARGUMENT, toRegionalLocale } from '../core/regionalLocale';
 
 export interface AppWindows {
   overlay: BrowserWindow;
@@ -27,6 +28,18 @@ const TITLE_BAR_HEIGHT = 32;
 function getTitleBarOverlay(): Electron.TitleBarOverlay {
   const { background, symbols } = getWindowsColors();
   return { color: background, symbolColor: symbols, height: TITLE_BAR_HEIGHT };
+}
+
+/** Pages only know the app's language, not the region or whether the person uses a 24-hour clock. */
+function getLocaleArguments(): string[] {
+  const isForced = (key: string) => isMac && systemPreferences.getUserDefault(key, 'boolean');
+  const hourCycle = isForced('AppleICUForce24HourTime')
+    ? 'h23'
+    : isForced('AppleICUForce12HourTime')
+      ? 'h12'
+      : undefined;
+  const locale = toRegionalLocale(app.getSystemLocale(), hourCycle);
+  return locale ? [`${LOCALE_ARGUMENT}${locale}`] : [];
 }
 
 function getPreloadPath(): string {
@@ -85,7 +98,8 @@ export function createOverlayWindow(): BrowserWindow {
       preload: getPreloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: false,
+      additionalArguments: getLocaleArguments()
     }
   });
 
@@ -155,7 +169,8 @@ export function createPanelWindow(
       preload: getPreloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: false,
+      additionalArguments: getLocaleArguments()
     }
   });
 

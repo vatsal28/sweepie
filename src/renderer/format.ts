@@ -1,5 +1,5 @@
 import { getReclaimableBytes, willBeSorted } from '../core/planSummary';
-import type { SweepPlan, SweepSettings, UndoSession } from '../core/types';
+import type { Reminder, SweepPlan, SweepSettings, UndoSession } from '../core/types';
 
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 KB';
@@ -15,6 +15,18 @@ export function formatBytes(bytes: number): string {
 
 export function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/** "Every 30 minutes", "Every hour" or "Every day at 9:00 AM". */
+export function describeSchedule(when: Reminder['when']): string {
+  if (when.kind === 'daily') {
+    const [hours, minutes] = when.time.split(':').map(Number);
+    const time = new Date(2000, 0, 1, hours, minutes);
+    return `Every day at ${time.toLocaleTimeString(window.sweepie.locale, { timeStyle: 'short' })}`;
+  }
+  const [count, unit] =
+    when.minutes % 60 === 0 ? [when.minutes / 60, 'hour'] : [when.minutes, 'minute'];
+  return count === 1 ? `Every ${unit}` : `Every ${countOf(count, unit)}`;
 }
 
 /** Drops the "Error invoking remote method" wrapper Electron puts around main process errors. */

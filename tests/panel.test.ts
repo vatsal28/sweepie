@@ -107,6 +107,52 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+describe('Reminders', () => {
+  const button = (text: string) =>
+    [...host.querySelectorAll('button')].find((b) => b.textContent === text)!;
+  const lastSaved = () => saved.at(-1)!.reminders;
+
+  beforeEach(async () => {
+    // jsdom has no showModal
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    await openView('Reminders');
+  });
+
+  it('has one for water that only needs switching on', async () => {
+    expect(host.querySelector('.reminder-text')!.textContent).toBe('Drink some waterEvery hour');
+    await click(host.querySelector('[role="switch"]')!);
+    expect(lastSaved()).toMatchObject([{ id: 'water', isOn: true }]);
+  });
+
+  it('adds your own at a set time, then deletes it', async () => {
+    await click(button('Add Reminder'));
+    await click(button('Add'));
+    expect(host.querySelector('.sheet [role="alert"]')!.textContent).toBe(
+      'Say what to remind you about.'
+    );
+    expect(saved).toEqual([]);
+
+    host.querySelector<HTMLInputElement>('.sheet [name="text"]')!.value = 'Take a walk';
+    const repeat = host.querySelector<HTMLSelectElement>('.sheet select')!;
+    repeat.value = 'daily';
+    await act(async () => repeat.dispatchEvent(new Event('change', { bubbles: true })));
+    host.querySelector<HTMLInputElement>('.sheet [name="time"]')!.value = '15:30';
+    await click(button('Add'));
+    expect(lastSaved()[1]).toMatchObject({
+      text: 'Take a walk',
+      isOn: true,
+      when: { kind: 'daily', time: '15:30' }
+    });
+    expect(host.querySelector('.sheet')).toBeNull();
+
+    await click(host.querySelector('[aria-label="Edit Take a walk"]')!);
+    await click(button('Delete'));
+    expect(lastSaved()).toMatchObject([{ id: 'water' }]);
+  });
+});
+
 describe('Tidy list', () => {
   it('toggles a file once whether you click its name or its checkbox', async () => {
     // A <label> row re-fires the click on its checkbox, which toggles the file straight back in a

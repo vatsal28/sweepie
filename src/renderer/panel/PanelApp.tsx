@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   FolderOpen,
   History,
   LayoutGrid,
@@ -24,11 +25,13 @@ import { Welcome } from '../welcome/Welcome';
 import { CompanionView } from './CompanionView';
 import { DesktopView, SweepBar } from './DesktopView';
 import { HistoryView } from './HistoryView';
+import { RemindersView } from './RemindersView';
 import { SettingsView } from './SettingsView';
 
 const VIEWS = [
   { id: 'desktop', label: 'Desktop', Icon: Monitor },
   { id: 'history', label: 'History', Icon: History },
+  { id: 'reminders', label: 'Reminders', Icon: Bell },
   { id: 'companion', label: 'Companion', Icon: PawPrint },
   { id: 'settings', label: 'Settings', Icon: SettingsIcon }
 ] as const;
@@ -447,6 +450,13 @@ export const PanelApp: React.FC = () => {
               trashName={trashName}
               undoingId={undoingId}
               onUndo={(id) => void undo(id)}
+            />
+          )}
+          {view === 'reminders' && (
+            <RemindersView
+              settings={settings}
+              companionName={activeManifest.name}
+              onChange={(reminders) => void updateSettings({ reminders })}
             />
           )}
           {view === 'companion' && (

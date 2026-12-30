@@ -98,6 +98,11 @@
   text-align: center;
 }
 
+.companion-prompt p {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+
 .companion-prompt strong {
   font-weight: 600;
 }
