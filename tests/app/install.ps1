@@ -3,6 +3,9 @@
 param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
 
+# GitHub shows this without having to open the log
+trap { Write-Output "::error title=Installer::$($_ | Out-String)".Replace("`r", '').Replace("`n", '%0A'); exit 1 }
+
 function Get-Installed {
   Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
     'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |

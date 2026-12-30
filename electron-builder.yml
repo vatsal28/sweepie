@@ -1,6 +1,9 @@
 appId: com.sweepie.desktop
 productName: Sweepie
 copyright: Copyright © 2026 Sweepie Contributors
+extraMetadata:
+  # Windows shows this as the app's name in Task Manager
+  description: Sweepie
 directories:
   output: release
 afterPack: tools/adhoc-sign-mac.cjs
