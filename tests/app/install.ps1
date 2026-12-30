@@ -4,12 +4,24 @@ param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
 
 # GitHub shows this without having to open the log
-trap { Write-Output "::error title=Installer::$($_ | Out-String)".Replace("`r", '').Replace("`n", '%0A'); exit 1 }
+trap {
+  $detail = ($_ | Out-String).Replace("`r", '').Replace("`n", '%0A')
+  Write-Output "::error title=Installer::$detail"
+  exit 1
+}
 
 function Get-Installed {
-  Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
-    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-    Where-Object { $_.DisplayName -like 'Sweepie*' } | Select-Object -First 1
+  # Read key by key: Get-ItemProperty gives up at the first app that registered itself badly
+  foreach ($root in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') {
+    $keys = Get-ChildItem "$root\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue
+    foreach ($key in $keys) {
+      if ("$($key.GetValue('DisplayName'))" -notlike 'Sweepie*') { continue }
+      return [pscustomobject]@{
+        Name = $key.GetValue('DisplayName')
+        Uninstaller = ($key.GetValue('UninstallString') -split '"')[1]
+      }
+    }
+  }
 }
 function Assert($condition, $message) { if (-not $condition) { throw $message } }
 function Find-Shortcuts($folders) {
@@ -18,7 +30,7 @@ function Find-Shortcuts($folders) {
 }
 
 if ($Remove) {
-  $uninstaller = ((Get-Installed).UninstallString -split '"')[1]
+  $uninstaller = (Get-Installed).Uninstaller
   $folder = Split-Path $uninstaller
   Start-Process $uninstaller '/S' -Wait
   # The uninstaller carries on from a copy of itself after this process ends
@@ -31,10 +43,14 @@ if ($Remove) {
 }
 
 $version = (Get-Content package.json | ConvertFrom-Json).version
-Start-Process "release\Sweepie-Setup-$version.exe" '/S' -Wait
+$started = Get-Date
+$setup = Start-Process "$PWD\release\Sweepie-Setup-$version.exe" '/S' -Wait -PassThru
+$seconds = [int]((Get-Date) - $started).TotalSeconds
 $entry = Get-Installed
-Assert $entry 'Not listed under installed apps'
-$exe = Join-Path (Split-Path (($entry.UninstallString -split '"')[1])) 'Sweepie.exe'
+$folders = "$env:LOCALAPPDATA\Programs", $env:ProgramFiles, "$env:ProgramFiles\Sweepie", "$env:LOCALAPPDATA\Programs\Sweepie"
+$found = (Get-ChildItem $folders -Filter '*weepie*' -ErrorAction SilentlyContinue).FullName -join ', '
+Assert $entry "Not listed under installed apps. The installer ended with $($setup.ExitCode) after $seconds seconds and left: $found"
+$exe = Join-Path (Split-Path $entry.Uninstaller) 'Sweepie.exe'
 $info = (Get-Item $exe).VersionInfo
 Assert ($info.ProductName -eq 'Sweepie' -and $info.FileDescription -eq 'Sweepie') "Named $($info.FileDescription)"
 Assert ($info.ProductVersion -like "$version*") "Version is $($info.ProductVersion)"
@@ -47,4 +63,4 @@ Assert ((Find-Shortcuts 'Desktop', 'CommonDesktopDirectory').Count -eq 0) 'Put a
 Assert ((Find-Shortcuts 'Programs', 'CommonPrograms').Count -eq 1) 'No Start menu shortcut'
 
 "SWEEPIE_TEST_APP=$exe" >> $env:GITHUB_ENV
-Write-Output "::notice title=Installed::$($entry.DisplayName) by $($info.CompanyName) in $(Split-Path $exe), with our icon, in the Start menu and not on the desktop"
+Write-Output "::notice title=Installed::$($entry.Name) by $($info.CompanyName) in $(Split-Path $exe), with our icon, in the Start menu and not on the desktop"
