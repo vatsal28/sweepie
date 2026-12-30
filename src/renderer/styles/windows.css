@@ -526,16 +526,30 @@
     text-align: left;
   }
 
+  .companion-prompt p {
+    max-width: 340px;
+  }
+
   .companion-prompt div {
     display: grid;
     grid-auto-columns: 1fr;
     grid-auto-flow: column;
   }
 
-  /* As File Explorer draws them */
-  .desktop-icon {
-    --icon-size: 48px;
+  /* As the desktop draws them with View > Small icons. Electron can't get larger ones here, and
+     stretching them looks blurred. */
+  .desktop-icon,
+  .floating-icon,
+  .callouts-above > .file-icon {
+    --icon-size: 32px;
+  }
 
+  /* It is placed as if it were 48px wide */
+  .floating-icon {
+    padding: 8px;
+  }
+
+  .desktop-icon {
     padding: 4px 0;
     border-radius: 4px;
   }
