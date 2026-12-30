@@ -1,4 +1,5 @@
 import React from 'react';
+import { buttonLabel } from '../platform';
 
 interface StepButton {
   label: string;
@@ -57,7 +58,7 @@ export const StepFrame: React.FC<StepFrameProps> = ({
     </main>
     <footer className="sweep-bar">
       <button type="button" className="btn" onClick={onSkip}>
-        Skip Setup
+        {buttonLabel('Skip Setup')}
       </button>
       <div className="welcome-buttons">
         {onBack && (
@@ -72,7 +73,7 @@ export const StepFrame: React.FC<StepFrameProps> = ({
             disabled={secondary.disabled}
             onClick={secondary.onClick}
           >
-            {secondary.label}
+            {buttonLabel(secondary.label)}
           </button>
         )}
         <button
@@ -81,7 +82,7 @@ export const StepFrame: React.FC<StepFrameProps> = ({
           disabled={primary.disabled}
           onClick={primary.onClick}
         >
-          {primary.label}
+          {buttonLabel(primary.label)}
         </button>
       </div>
     </footer>

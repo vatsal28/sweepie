@@ -2,8 +2,10 @@
   color-scheme: light dark;
 
   /* System blue until the real accent colour arrives from the main process */
-  --accent: light-dark(#007aff, #0a84ff);
-  --on-accent: #fff;
+  --system-accent: light-dark(#007aff, #0a84ff);
+  --on-system-accent: #fff;
+  --accent: var(--system-accent);
+  --on-accent: var(--on-system-accent);
 
   --text: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.87));
   --text-secondary: light-dark(rgb(0 0 0 / 0.56), rgb(255 255 255 / 0.58));

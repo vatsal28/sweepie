@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, Trash2 } from 'lucide-react';
 import type { SortRule } from '../../core/types';
+import { AnswerButtons, buttonLabel, isWindows } from '../platform';
 
 export const DEFAULT_RULES: SortRule[] = [
   {
@@ -139,10 +140,10 @@ export const FolderRules: React.FC<FolderRulesProps> = ({ rules, onChange, onRes
           disabled={!rules.some((rule) => rule.category === selected)}
           onClick={() => onChange(rules.filter((rule) => rule.category !== selected))}
         >
-          <Minus size={14} />
+          {isWindows() ? <Trash2 size={14} /> : <Minus size={14} />}
         </button>
         <button type="button" className="btn" onClick={onRestoreDefaults}>
-          Restore Defaults
+          {buttonLabel('Restore Defaults')}
         </button>
       </div>
 
@@ -162,12 +163,14 @@ export const FolderRules: React.FC<FolderRulesProps> = ({ rules, onChange, onRes
           </label>
           {problem && <p role="alert">{problem}</p>}
           <div className="sheet-buttons">
-            <button type="button" className="btn" onClick={() => sheet.current?.close()}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-default">
-              Add
-            </button>
+            <AnswerButtons>
+              <button type="button" className="btn" onClick={() => sheet.current?.close()}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-default">
+                Add
+              </button>
+            </AnswerButtons>
           </div>
         </form>
       </dialog>

@@ -7,8 +7,8 @@ function needsDarkText(hex: string): boolean {
 function applyAccentColor(color: string | null): void {
   if (!color) return;
   const { style } = document.documentElement;
-  style.setProperty('--accent', color);
-  style.setProperty('--on-accent', needsDarkText(color) ? '#000' : '#fff');
+  style.setProperty('--system-accent', color);
+  style.setProperty('--on-system-accent', needsDarkText(color) ? '#000' : '#fff');
 }
 
 /** Follows the accent colour chosen in System Settings, including changes while Sweepie is open. */

@@ -2,6 +2,7 @@ import React from 'react';
 import type { CharacterManifest, SweepSettings } from '../../core/types';
 import { CharacterAvatar } from '../characters/registry';
 import { CompanionPicker } from './CompanionPicker';
+import { buttonLabel } from '../platform';
 import { Group, SelectRow, SwitchRow } from './controls';
 
 interface CompanionViewProps {
@@ -28,7 +29,7 @@ export const CompanionView: React.FC<CompanionViewProps> = ({
           <h2>{active.name}</h2>
           <p>{active.tagline}</p>
           <button type="button" className="btn" onClick={() => window.sweepie.summonCompanion()}>
-            Call Over
+            {buttonLabel('Call Over')}
           </button>
         </div>
       </div>
@@ -115,7 +116,7 @@ export const CompanionView: React.FC<CompanionViewProps> = ({
             className="btn"
             onClick={() => void window.sweepie.openCharactersFolder()}
           >
-            Open Folder
+            {buttonLabel('Open Folder')}
           </button>
           <button type="button" className="btn" onClick={onReloadCustom}>
             Reload

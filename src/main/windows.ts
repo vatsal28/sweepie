@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, screen } from 'electron';
+import { app, BrowserWindow, nativeTheme, screen, systemPreferences } from 'electron';
 import path from 'node:path';
 
 export interface AppWindows {
@@ -7,6 +7,27 @@ export interface AppWindows {
 }
 
 const isMac = process.platform === 'darwin';
+const isWindows = process.platform === 'win32';
+
+/** Matches --window in windows.css, which the title bar buttons sit on. */
+function getWindowsColors(): { background: string; symbols: string } {
+  if (nativeTheme.inForcedColorsMode) {
+    return {
+      background: systemPreferences.getColor('window'),
+      symbols: systemPreferences.getColor('window-text')
+    };
+  }
+  return nativeTheme.shouldUseDarkColors
+    ? { background: '#202020', symbols: '#ffffff' }
+    : { background: '#f3f3f3', symbols: '#1a1a1a' };
+}
+
+const TITLE_BAR_HEIGHT = 32;
+
+function getTitleBarOverlay(): Electron.TitleBarOverlay {
+  const { background, symbols } = getWindowsColors();
+  return { color: background, symbolColor: symbols, height: TITLE_BAR_HEIGHT };
+}
 
 function getPreloadPath(): string {
   return path.join(__dirname, '../preload/index.js');
@@ -106,16 +127,17 @@ export function createPanelWindow(
   showOnStartup = false
 ): BrowserWindow {
   const { workArea } = screen.getPrimaryDisplay();
-  const width = 760;
-  const height = 580;
+  // Windows controls are larger, and its title bar is part of the height
+  const width = isMac ? 760 : 820;
+  const height = isMac ? 580 : Math.min(640, workArea.height - 48);
 
   const panel = new BrowserWindow({
     x: Math.max(workArea.x + 24, workArea.x + workArea.width - width - 36),
     y: Math.max(workArea.y + 24, workArea.y + Math.floor((workArea.height - height) / 2)),
     width,
     height,
-    minWidth: 660,
-    minHeight: 440,
+    minWidth: isMac ? 660 : 720,
+    minHeight: isMac ? 440 : 480,
     title: 'Sweepie',
     autoHideMenuBar: true,
     ...(isMac
@@ -124,7 +146,10 @@ export function createPanelWindow(
           trafficLightPosition: { x: 20, y: 19 },
           vibrancy: 'sidebar' as const
         }
-      : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff' }),
+      : { backgroundColor: getWindowsColors().background }),
+    ...(isWindows
+      ? { titleBarStyle: 'hidden' as const, titleBarOverlay: getTitleBarOverlay() }
+      : {}),
     show: false,
     webPreferences: {
       preload: getPreloadPath(),
@@ -133,6 +158,14 @@ export function createPanelWindow(
       sandbox: false
     }
   });
+
+  if (isWindows) {
+    nativeTheme.on('updated', () => {
+      if (panel.isDestroyed()) return;
+      panel.setTitleBarOverlay(getTitleBarOverlay());
+      panel.setBackgroundColor(getWindowsColors().background);
+    });
+  }
 
   if (showOnStartup) {
     panel.once('ready-to-show', () => {

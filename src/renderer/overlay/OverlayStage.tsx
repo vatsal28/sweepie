@@ -25,6 +25,7 @@ import {
 } from '../utils/sound';
 import { FileIcon, useFileIcons } from '../fileIcons';
 import { countOf, countSweepable, describeSweep } from '../format';
+import { AnswerButtons, buttonLabel } from '../platform';
 import { prefersReducedMotion } from '../systemLook';
 import { ParticlesLayer, type Particle } from './Particles';
 
@@ -1545,19 +1546,21 @@ export const OverlayStage: React.FC = () => {
         <div className="callout companion-prompt">
           <p>Line up the icons that are left?</p>
           <div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setShowArrangePrompt(false);
-                window.sweepie.dismissArrangePrompt();
-              }}
-            >
-              Not Now
-            </button>
-            <button type="button" className="btn btn-default" onClick={startLiningUp}>
-              Line Up
-            </button>
+            <AnswerButtons>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setShowArrangePrompt(false);
+                  window.sweepie.dismissArrangePrompt();
+                }}
+              >
+                {buttonLabel('Not Now')}
+              </button>
+              <button type="button" className="btn btn-default" onClick={startLiningUp}>
+                {buttonLabel('Line Up')}
+              </button>
+            </AnswerButtons>
           </div>
         </div>
       );
@@ -1718,15 +1721,17 @@ const QuickSweepPrompt: React.FC<QuickSweepPromptProps> = ({
       {describeSweep(plan, settings, trashName)}
     </p>
     <div>
-      <button type="button" className="btn" onClick={onCancel}>
-        Not Now
-      </button>
-      <button type="button" className="btn" onClick={onReview}>
-        Review…
-      </button>
-      <button type="button" className="btn btn-default" onClick={onSweep}>
-        Sweep
-      </button>
+      <AnswerButtons>
+        <button type="button" className="btn" onClick={onCancel}>
+          {buttonLabel('Not Now')}
+        </button>
+        <button type="button" className="btn" onClick={onReview}>
+          Review…
+        </button>
+        <button type="button" className="btn btn-default" onClick={onSweep}>
+          Sweep
+        </button>
+      </AnswerButtons>
     </div>
   </div>
 );

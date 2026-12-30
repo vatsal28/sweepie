@@ -1,0 +1,629 @@
+/* Windows 11: the same screens with Fluent sizes, colors and controls.
+   Colors come from the WinUI theme resources. Keep --window in step with src/main/windows.ts. */
+
+[data-platform='win32'] {
+  --system-accent: #0078d4;
+  /* Windows darkens the accent in light mode and lightens it in dark mode */
+  --accent: light-dark(
+    color-mix(in srgb, var(--system-accent), black 12%),
+    color-mix(in srgb, var(--system-accent), white 42%)
+  );
+  --on-accent: light-dark(var(--on-system-accent), #000);
+
+  --window: light-dark(#f3f3f3, #202020);
+  --text: light-dark(rgb(0 0 0 / 0.894), #fff);
+  --text-secondary: light-dark(rgb(0 0 0 / 0.62), rgb(255 255 255 / 0.773));
+  --separator: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.084));
+  --content: light-dark(#f9f9f9, #272727);
+  --sidebar: transparent;
+  --group: light-dark(#fdfdfd, #323232);
+  --group-edge: light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.1));
+  --hover: light-dark(rgb(0 0 0 / 0.037), rgb(255 255 255 / 0.06));
+  --pressed: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.04));
+  --control: light-dark(#fefefe, rgb(255 255 255 / 0.06));
+  --control-hover: light-dark(#f6f6f6, rgb(255 255 255 / 0.084));
+  --control-line: light-dark(rgb(0 0 0 / 0.45), rgb(255 255 255 / 0.54));
+  --control-edge: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.07)),
+    inset 0 -1px 0 light-dark(rgb(0 0 0 / 0.11), transparent);
+
+  font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: light-dark(rgb(0 0 0 / 0.45), rgb(255 255 255 / 0.54)) transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+  }
+
+  small,
+  .toolbar-title p,
+  .file-group-header,
+  .action-reason,
+  .action-size,
+  .group-note,
+  .sweep-progress,
+  .companion-picker button,
+  .welcome-top {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  /* Window */
+
+  .windows-frame {
+    display: grid;
+    grid-template: 32px minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100%;
+    background: var(--window);
+  }
+
+  .title-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: env(titlebar-area-width, 100%);
+    padding-left: 14px;
+    font-size: 12px;
+    -webkit-app-region: drag;
+  }
+
+  .title-bar img {
+    width: 16px;
+    height: 16px;
+  }
+
+  .sidebar {
+    width: 196px;
+    padding: 4px;
+    border: 0;
+  }
+
+  .sidebar nav button {
+    position: relative;
+    gap: 14px;
+    height: 36px;
+    margin-bottom: 4px;
+    padding: 0 12px;
+    border-radius: 4px;
+  }
+
+  .sidebar nav button:hover,
+  .sidebar nav button[aria-current] {
+    background: var(--hover);
+    color: inherit;
+  }
+
+  .sidebar nav svg {
+    color: inherit;
+  }
+
+  .sidebar nav button[aria-current]::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  .content {
+    border: solid var(--separator);
+    border-width: 1px 0 0 1px;
+    border-radius: 8px 0 0;
+    overflow: hidden;
+  }
+
+  .toolbar {
+    height: 68px;
+    padding: 0 20px 0 24px;
+    border: 0;
+  }
+
+  .toolbar-title h1 {
+    font: 600 20px/28px 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  }
+
+  .view {
+    padding: 4px 24px 24px;
+  }
+
+  .view-desktop {
+    padding: 0 0 12px;
+  }
+
+  /* Buttons */
+
+  .btn {
+    height: 32px;
+    border-radius: 4px;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--control-hover);
+  }
+
+  .btn:active:not(:disabled) {
+    background: var(--control-hover);
+    color: var(--text-secondary);
+  }
+
+  .btn-default:not(:disabled) {
+    background: var(--accent);
+    box-shadow: none;
+  }
+
+  .btn-default:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 90%, transparent);
+  }
+
+  .btn-default:active:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 80%, transparent);
+    color: color-mix(in srgb, var(--on-accent) 70%, transparent);
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 32px;
+    border-radius: 4px;
+    color: inherit;
+  }
+
+  .segmented {
+    padding: 0;
+    border-radius: 4px;
+    background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--group-edge);
+  }
+
+  .segmented button {
+    height: 32px;
+    border-radius: 4px;
+  }
+
+  /* Lists and cards */
+
+  .notice {
+    min-height: 48px;
+    padding: 8px 8px 8px 16px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px var(--group-edge);
+  }
+
+  .view-desktop .notice {
+    margin: 0 24px 8px;
+  }
+
+  .notice-problem {
+    background: light-dark(#fde7e9, #442726);
+  }
+
+  .file-group-header {
+    padding: 8px 24px 4px;
+  }
+
+  .action-row {
+    height: 44px;
+    margin: 0 20px;
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+
+  .action-row + .action-row {
+    background: none;
+  }
+
+  .action-row:hover {
+    background: var(--hover);
+  }
+
+  .sweep-bar {
+    height: 64px;
+    padding: 0 24px;
+    background: var(--window);
+  }
+
+  .sweep-bar .btn {
+    min-width: 96px;
+  }
+
+  .group {
+    margin-bottom: 24px;
+  }
+
+  .group h2 {
+    margin-left: 0;
+  }
+
+  .group-note {
+    margin-inline: 0;
+  }
+
+  .group-box {
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px var(--group-edge);
+  }
+
+  .form-row {
+    min-height: 48px;
+    margin: 0 16px;
+  }
+
+  progress {
+    height: 3px;
+    margin-bottom: 8px;
+  }
+
+  progress::-webkit-progress-bar {
+    background: linear-gradient(var(--control-line), var(--control-line)) center / 100% 1px no-repeat;
+  }
+
+  /* Controls */
+
+  .checkbox-btn {
+    width: 18px;
+    height: 18px;
+    box-shadow: inset 0 0 0 1px var(--control-line);
+  }
+
+  .checkbox-btn[aria-checked='true'],
+  .checkbox-btn[aria-checked='mixed'] {
+    box-shadow: none;
+  }
+
+  .checkbox-btn[aria-checked='true']::after {
+    inset: 3px 6px 5px;
+    border-width: 0 1.5px 1.5px 0;
+  }
+
+  .checkbox-btn[aria-checked='mixed']::after {
+    inset: 8px 4px;
+  }
+
+  input[role='switch'] {
+    width: 40px;
+    height: 20px;
+    margin-left: 44px;
+    border-radius: 10px;
+    background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--control-line);
+  }
+
+  input[role='switch']::before {
+    content: 'Off' / '';
+    position: absolute;
+    right: 52px;
+  }
+
+  input[role='switch']:checked::before {
+    content: 'On' / '';
+  }
+
+  input[role='switch']::after {
+    inset: 4px auto auto 4px;
+    width: 12px;
+    height: 12px;
+    background: var(--control-line);
+    box-shadow: none;
+  }
+
+  input[role='switch']:checked {
+    background: var(--accent);
+    box-shadow: none;
+  }
+
+  input[role='switch']:checked::after {
+    background: var(--on-accent);
+    translate: 20px 0;
+  }
+
+  input[type='radio'] {
+    width: 20px;
+    height: 20px;
+    margin-right: 4px;
+    background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--control-line);
+  }
+
+  input[type='radio']:checked {
+    background: radial-gradient(var(--on-accent) 0 4.5px, var(--accent) 5px);
+    box-shadow: none;
+  }
+
+  :is(input:is([type='text'], [type='number'], [type='time']), select) {
+    height: 32px;
+    padding-left: 11px;
+    border-radius: 4px;
+    background-color: var(--control);
+    box-shadow: var(--control-edge);
+  }
+
+  input:is([type='text'], [type='number'], [type='time']) {
+    box-shadow: var(--control-edge), inset 0 -1px 0 var(--control-line);
+  }
+
+  input:is([type='text'], [type='number'], [type='time']):focus {
+    outline: none;
+    box-shadow: var(--control-edge), inset 0 -2px 0 var(--accent);
+  }
+
+  input[type='number'] {
+    width: 72px;
+    padding-right: 11px;
+  }
+
+  select {
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4.5 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 11px center;
+  }
+
+  /* A list with labeled commands above it */
+
+  .rules {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rules-bar {
+    order: -1;
+    gap: 4px;
+    padding: 6px;
+    border: 0;
+    border-bottom: 1px solid var(--separator);
+  }
+
+  .rules-bar .icon-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: 32px;
+    padding: 0 11px;
+  }
+
+  .rules-bar .icon-btn::after {
+    content: attr(aria-label) / '';
+  }
+
+  .rules-list {
+    max-height: 212px;
+  }
+
+  .rules-list button {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 4px;
+  }
+
+  .rules-list button:hover {
+    background: var(--hover);
+  }
+
+  .rules-list button[aria-selected='true'] {
+    background: var(--hover);
+    box-shadow: inset 3px 0 0 var(--accent);
+    color: inherit;
+  }
+
+  .rules-list button[aria-selected='true'] .rule-types {
+    background: none;
+    color: var(--text-secondary);
+  }
+
+  /* Dialogs */
+
+  .sheet {
+    width: 440px;
+    padding: 24px 0 0;
+    border-radius: 8px;
+    background: light-dark(#fff, #2b2b2b);
+    box-shadow: 0 0 0 1px light-dark(rgb(117 117 117 / 0.4), rgb(117 117 117 / 0.4)),
+      0 32px 64px rgb(0 0 0 / 0.24);
+    overflow: hidden;
+  }
+
+  .sheet::before {
+    content: attr(aria-label) / '';
+    display: block;
+    margin: 0 24px 12px;
+    font: 600 20px/28px 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  }
+
+  .sheet::backdrop {
+    background: rgb(0 0 0 / 0.3);
+  }
+
+  .sheet label {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin: 0 24px 14px;
+  }
+
+  .sheet :is(input:not([type='radio']), select) {
+    width: 100%;
+    text-align: left;
+  }
+
+  .sheet p {
+    margin: 0 24px 14px;
+    text-align: left;
+  }
+
+  .sheet-buttons {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    margin-top: 10px;
+    padding: 24px;
+    border-top: 1px solid var(--separator);
+    background: var(--window);
+  }
+
+  /* Companion and welcome */
+
+  .companion-thumb {
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px var(--group-edge);
+  }
+
+  .companion-picker [aria-checked='true'] .companion-thumb {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .welcome {
+    background: none;
+  }
+
+  .welcome-top {
+    height: 28px;
+  }
+
+  .welcome main {
+    max-width: 620px;
+  }
+
+  .welcome h1 {
+    outline: none;
+    font: 600 28px/36px 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  }
+
+  .welcome-body {
+    max-width: 480px;
+    min-height: 40px;
+  }
+
+  /* Over the desktop */
+
+  .callout {
+    border-radius: 8px;
+    background: light-dark(#f9f9f9, #2c2c2c);
+    box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.2)),
+      0 8px 16px rgb(0 0 0 / 0.18);
+  }
+
+  .companion-bar {
+    padding: 4px;
+  }
+
+  .companion-bar button {
+    height: 32px;
+    border-radius: 4px;
+  }
+
+  .companion-prompt {
+    padding: 16px;
+    text-align: left;
+  }
+
+  .companion-prompt div {
+    justify-content: stretch;
+  }
+
+  .companion-prompt .btn {
+    flex: 1;
+  }
+
+  /* As File Explorer draws them */
+  .desktop-icon {
+    --icon-size: 48px;
+
+    padding: 4px 0;
+    border-radius: 4px;
+  }
+
+  .desktop-icon span:last-child {
+    border-radius: 0;
+    font-size: 12px;
+    line-height: 16px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 4px rgb(0 0 0 / 0.6);
+  }
+
+  .desktop-icon.is-target {
+    background: rgb(255 255 255 / 0.18);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+  }
+
+  .desktop-icon.is-target .file-icon,
+  .desktop-icon.is-target span:last-child {
+    background: none;
+    color: #fff;
+  }
+
+  .practice-area {
+    border-radius: 8px;
+  }
+}
+
+/* Contrast themes remove shadows and backgrounds, which is all that outlines most controls here */
+
+@media (forced-colors: active) {
+  .btn,
+  .segmented,
+  .checkbox-btn,
+  .group-box,
+  .notice,
+  .sheet,
+  .callout,
+  .companion-thumb,
+  input,
+  select {
+    border: 1px solid ButtonBorder;
+  }
+
+  .btn-default,
+  .segmented button[aria-pressed='true'],
+  .sidebar nav button[aria-current],
+  .rules-list button[aria-selected='true'],
+  .rules-list button[aria-selected='true'] .rule-types,
+  .checkbox-btn:is([aria-checked='true'], [aria-checked='mixed']),
+  input[role='switch']:checked {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  .companion-picker [aria-checked='true'] .companion-thumb {
+    outline: 3px solid Highlight;
+  }
+
+  .checkbox-btn[aria-checked='true']::after {
+    inset: 2px 5px 4px;
+    border-color: HighlightText;
+  }
+
+  .checkbox-btn[aria-checked='mixed']::after,
+  input[role='switch']:checked::after {
+    forced-color-adjust: none;
+    background: HighlightText !important;
+  }
+
+  input[role='switch']::before {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+
+  input[role='switch']::after {
+    forced-color-adjust: none;
+    background: ButtonText !important;
+    margin: -1px;
+  }
+
+  input[type='radio']:checked {
+    forced-color-adjust: none;
+    background: radial-gradient(HighlightText 0 4.5px, Highlight 5px) !important;
+  }
+
+  progress::-webkit-progress-value {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  :disabled {
+    color: GrayText !important;
+  }
+}

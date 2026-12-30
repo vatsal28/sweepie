@@ -172,6 +172,14 @@ describe('the welcome', () => {
     expect(settings).toMatchObject({ mode: 'real', autoSortNewFiles: true, clutterWatchdog: true });
   });
 
+  it('words its buttons the way each system does', async () => {
+    await open('win32');
+    expect(button('Skip setup')).toBeDefined();
+    await act(async () => root.render(null));
+    await open('darwin');
+    expect(button('Skip Setup')).toBeDefined();
+  });
+
   it('leaves someone who skips with the practice files', async () => {
     await open('darwin');
     await press('Skip Setup');

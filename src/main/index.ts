@@ -74,6 +74,12 @@ if (!gotLock) {
     const buildMenu = async () => buildSweepieMenu(await loadSettings(), actions);
 
     installApplicationMenu(actions);
+    // Without a menu bar there is nothing else to listen for this shortcut
+    panel.webContents.on('before-input-event', (event, input) => {
+      if (process.platform === 'darwin' || !input.control || input.key !== ',') return;
+      if (input.type === 'keyDown') actions.openSettings();
+      event.preventDefault();
+    });
     tray = createAppTray(buildMenu, focusPanel);
     ipcMain.on('sweepie:show-companion-menu', () => {
       void buildMenu().then((menu) => menu.popup({ window: overlay }));

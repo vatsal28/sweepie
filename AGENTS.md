@@ -63,6 +63,7 @@ sweepie/
 ## Interface Style
 
 - **Look like the system.** Use the system font, the user's accent color, real file icons and native menus. Every color in `src/renderer/styles/` has a light and a dark value.
+- **Each system gets its own manners.** The shared styles are the Mac look; `windows.css` restyles the same screens for Windows 11, including contrast themes. Wrap button and menu text in `buttonLabel()` or `nativeLabel()` ("Skip Setup" on a Mac, "Skip setup" on Windows), and put the answers to a question in `AnswerButtons`, which orders them.
 - **The companion is the only decoration.** No emoji as icons, no sparkles, no colored card borders, no stat tiles.
 - **Write plainly.** Say what happened in one short sentence in sentence case: "9 files put away". No emoji, trailing `~`, em dashes or implementation terms such as SHA-256. Personality belongs in the companions' `speechLines`.
 - **Problems stay on screen** until dismissed. Good news can fade.
@@ -77,6 +78,7 @@ npm install           # Install dependencies
 npm run dev           # Launch Vite + Electron dev mode (starts in Sandbox Mode)
 npm run typecheck     # Strict TS check for renderer + Electron main/preload
 npm test              # Run Vitest unit & E2E tests
+npm run test:app      # Drive the real app on a temporary Desktop (build first); pictures go to test-results/app
 npm run build         # Production build (dist-electron/ + dist/)
 npm run package:dir   # Unpacked Windows build in release/win-unpacked/
 npm run package:win   # Windows NSIS installer + portable .exe in release/

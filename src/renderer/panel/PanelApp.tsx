@@ -19,7 +19,7 @@ import type {
 } from '../../core/types';
 import { BUILTIN_CHARACTERS, CharacterAvatar, MOCHI_MANIFEST } from '../characters/registry';
 import { countOf, countSweepable, describeFailures, errorText } from '../format';
-import { isWindows } from '../platform';
+import { AnswerButtons, buttonLabel, isWindows } from '../platform';
 import { Welcome } from '../welcome/Welcome';
 import { CompanionView } from './CompanionView';
 import { DesktopView, SweepBar } from './DesktopView';
@@ -346,7 +346,7 @@ export const PanelApp: React.FC = () => {
                 <LayoutGrid size={16} strokeWidth={1.75} />
               </ToolbarButton>
               <ToolbarButton
-                label={isMac ? 'Show in Finder' : 'Open in Explorer'}
+                label={isMac ? 'Show in Finder' : 'Open in File Explorer'}
                 onClick={() => void window.sweepie.openRootFolder()}
               >
                 <FolderOpen size={16} strokeWidth={1.75} />
@@ -400,25 +400,27 @@ export const PanelApp: React.FC = () => {
               {offerLineUp && !sweeping && (
                 <div className="notice">
                   <p>Line up the icons that are left?</p>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={arranging}
-                    onClick={() => {
-                      setOfferLineUp(false);
-                      window.sweepie.dismissArrangePrompt();
-                    }}
-                  >
-                    Not Now
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={arranging}
-                    onClick={() => void lineUpIcons()}
-                  >
-                    Line Up
-                  </button>
+                  <AnswerButtons>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={arranging}
+                      onClick={() => {
+                        setOfferLineUp(false);
+                        window.sweepie.dismissArrangePrompt();
+                      }}
+                    >
+                      {buttonLabel('Not Now')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={arranging}
+                      onClick={() => void lineUpIcons()}
+                    >
+                      {buttonLabel('Line Up')}
+                    </button>
+                  </AnswerButtons>
                 </div>
               )}
               {plan && plan.actions.length > 0 && (

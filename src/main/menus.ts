@@ -1,5 +1,9 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
+import { nativeLabel } from '../core/labels';
 import type { SweepSettings } from '../core/types';
+
+const isMac = process.platform === 'darwin';
+const t = (label: string) => nativeLabel(label, process.platform === 'win32');
 
 const COMPANIONS = [
   ['harry', 'Harry Potter'],
@@ -29,9 +33,9 @@ export interface MenuActions {
 export function buildSweepieMenu(settings: SweepSettings, actions: MenuActions): Menu {
   const isPractice = settings.mode === 'sandbox';
   return Menu.buildFromTemplate([
-    { label: isPractice ? 'Sweep Practice Desktop' : 'Sweep Desktop', click: actions.sweep },
-    { label: 'Undo Last Sweep', click: actions.undoLastSweep },
-    ...(isPractice ? [{ label: 'Reset Practice Files', click: actions.resetPractice }] : []),
+    { label: t(isPractice ? 'Sweep Practice Desktop' : 'Sweep Desktop'), click: actions.sweep },
+    { label: t('Undo Last Sweep'), click: actions.undoLastSweep },
+    ...(isPractice ? [{ label: t('Reset Practice Files'), click: actions.resetPractice }] : []),
     { type: 'separator' },
     {
       label: 'Companion',
@@ -45,26 +49,28 @@ export function buildSweepieMenu(settings: SweepSettings, actions: MenuActions):
           })
         ),
         { type: 'separator' },
-        { label: 'Call Over', click: actions.callCompanion },
-        { label: 'Release a Dust Bunny', click: actions.releaseDustBunny }
+        { label: t('Call Over'), click: actions.callCompanion },
+        { label: t('Release a Dust Bunny'), click: actions.releaseDustBunny }
       ]
     },
     {
-      label: 'Quiet Mode',
+      label: t('Quiet Mode'),
       type: 'checkbox',
       checked: settings.quietMode,
       click: actions.toggleQuietMode
     },
     { type: 'separator' },
     { label: 'Open Sweepie', click: actions.openPanel },
-    { label: 'Settings…', click: actions.openSettings },
+    { label: isMac ? 'Settings…' : 'Settings', click: actions.openSettings },
+    // The Mac app has this in its Help menu
+    ...(isMac ? [] : [{ label: 'Welcome to Sweepie', click: actions.openWelcome }]),
     { type: 'separator' },
     { label: 'Quit Sweepie', click: actions.quit }
   ]);
 }
 
 export function installApplicationMenu(actions: MenuActions): void {
-  if (process.platform !== 'darwin') {
+  if (!isMac) {
     // Frameless windows would otherwise show Electron's default menu bar
     Menu.setApplicationMenu(null);
     return;

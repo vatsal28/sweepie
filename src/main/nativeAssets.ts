@@ -11,7 +11,8 @@ async function readFileIcon(filePath: string, size: IconSize): Promise<string | 
       size === 'desktop'
         ? await nativeImage.createThumbnailFromPath(filePath, { width: 64, height: 64 })
         : await app.getFileIcon(filePath, { size: 'normal' });
-    return image.toDataURL({ scaleFactor: isMac ? 2 : 1 });
+    // On Windows the icon comes at the display's own scale, and anything smaller looks blurred
+    return image.toDataURL({ scaleFactor: isMac ? 2 : Math.max(1, ...image.getScaleFactors()) });
   } catch {
     // Quick Look can refuse a file that Finder still has an icon for
     return size === 'desktop' ? readFileIcon(filePath, 'list') : null;
