@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { DesktopIconPoint, SavedIconPosition } from '../core/types';
+import type { DesktopIconPoint, SavedIconPosition, TrashedLocation } from '../core/types';
+import type { TrashedItemRef } from '../core/undoJournal';
+import { restoreTrashedFiles, trackTrashedFile, type TrashRestoreOutput } from './trash';
 
 export type ScreenPointConverter = (pt: { x: number; y: number }) => { x: number; y: number };
 
@@ -17,12 +19,6 @@ interface RawIconPoint {
   rawY?: number;
   spacingX?: number;
   spacingY?: number;
-}
-
-export interface RecycleBinRestoreOutput {
-  restored: string[];
-  notFound: string[];
-  errors: string[];
 }
 
 export interface IconPositionRestoreOutput {
@@ -83,6 +79,17 @@ function runPowerShellScript(
   });
 }
 
+/**
+ * JSON with every non-ASCII character escaped. Windows PowerShell reads and writes its pipes in the
+ * PC's legacy code page, which would garble names such as Café.pdf.
+ */
+function toAsciiJson(value: unknown): string {
+  return JSON.stringify(value).replace(
+    /[^\x00-\x7f]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
+  );
+}
+
 async function withTempJsonFile<T>(
   payload: unknown,
   fn: (tempFilePath: string) => Promise<T>
@@ -91,7 +98,7 @@ async function withTempJsonFile<T>(
     os.tmpdir(),
     `sweepie-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.json`
   );
-  await fsPromises.writeFile(tempPath, JSON.stringify(payload), 'utf8');
+  await fsPromises.writeFile(tempPath, toAsciiJson(payload), 'utf8');
   try {
     return await fn(tempPath);
   } finally {
@@ -145,48 +152,6 @@ export async function getWindowsDesktopIcons(
   } catch {
     return [];
   }
-}
-
-/**
- * Restores previously trashed files/folders directly from the Windows Recycle Bin
- * by matching their exact original full path.
- */
-export async function restoreFromWindowsRecycleBin(
-  filePaths: string[]
-): Promise<RecycleBinRestoreOutput> {
-  if (process.platform !== 'win32' || filePaths.length === 0) {
-    return { restored: [], notFound: filePaths, errors: [] };
-  }
-
-  const scriptPath = resolvePlatformScript('restoreFromRecycleBin.ps1');
-  if (!scriptPath) {
-    return {
-      restored: [],
-      notFound: filePaths,
-      errors: ['Recycle Bin helper script not found']
-    };
-  }
-
-  return withTempJsonFile(filePaths, async (jsonPath) => {
-    const stdout = await runPowerShellScript(
-      scriptPath,
-      ['-InputPath', jsonPath],
-      18000
-    );
-    if (!stdout.startsWith('{')) {
-      return { restored: [], notFound: filePaths, errors: [] };
-    }
-    try {
-      const parsed = JSON.parse(stdout) as Partial<RecycleBinRestoreOutput>;
-      return {
-        restored: Array.isArray(parsed.restored) ? parsed.restored : [],
-        notFound: Array.isArray(parsed.notFound) ? parsed.notFound : [],
-        errors: Array.isArray(parsed.errors) ? parsed.errors : []
-      };
-    } catch {
-      return { restored: [], notFound: filePaths, errors: [] };
-    }
-  });
 }
 
 /**
@@ -323,7 +288,7 @@ export async function createDesktopPositionSession(): Promise<DesktopPositionSes
       if (closed || targets.length === 0) {
         return { positioned: 0, missing: 0, autoArrange: false };
       }
-      child.stdin?.write(`${JSON.stringify(targets)}\n`);
+      child.stdin?.write(`${toAsciiJson(targets)}\n`);
       const line = await nextLine(3000);
       if (!line || !line.startsWith('{')) {
         return { positioned: 0, missing: targets.length, autoArrange: false };
@@ -350,4 +315,38 @@ export async function createDesktopPositionSession(): Promise<DesktopPositionSes
       }
     }
   };
+}
+
+/** This user's Recycle Bin folder on the drive a file is on. Everyone else's can't be opened. */
+async function findRecycleBinDirs(filePath: string): Promise<string[]> {
+  const bin = path.join(path.parse(path.resolve(filePath)).root, '$Recycle.Bin');
+  const owners = await fsPromises.readdir(bin).catch(() => [] as string[]);
+  const readable = await Promise.all(
+    owners.map(async (owner) => {
+      const dir = path.join(bin, owner);
+      return (await fsPromises.readdir(dir).then(() => true, () => false)) ? dir : null;
+    })
+  );
+  return readable.filter((dir) => dir !== null);
+}
+
+export function trashWindowsItem(
+  filePath: string,
+  nativeTrashFn: (targetPath: string) => Promise<void>
+): Promise<TrashedLocation | undefined> {
+  return trackTrashedFile(filePath, nativeTrashFn, () => findRecycleBinDirs(filePath));
+}
+
+/** The Recycle Bin keeps an item as $Rxxxxxx, and its original name and date in $Ixxxxxx. */
+async function forgetRecycledItem(trashedPath: string): Promise<void> {
+  const { dir, base } = path.parse(trashedPath);
+  if (!base.startsWith('$R')) return;
+  await fsPromises.unlink(path.join(dir, `$I${base.slice(2)}`)).catch(() => undefined);
+}
+
+export function restoreFromWindowsRecycleBin(
+  filePaths: string[],
+  trashedItems?: TrashedItemRef[]
+): Promise<TrashRestoreOutput> {
+  return restoreTrashedFiles(filePaths, trashedItems, forgetRecycledItem);
 }

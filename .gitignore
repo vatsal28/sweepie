@@ -7,3 +7,4 @@ release/
 Thumbs.db
 coverage/
 assets-raw/
+test-results/

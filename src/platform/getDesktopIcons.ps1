@@ -231,6 +231,8 @@ try {
         Write-Output "[]"
     } else {
         $json = $icons | ConvertTo-Json -Compress
+        # This pipe uses the PC's legacy code page, so escape anything it could garble
+        $json = [regex]::Replace($json, '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
         if ($icons.Count -eq 1) {
             Write-Output "[$json]"
         } else {

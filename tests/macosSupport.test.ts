@@ -9,9 +9,9 @@ import { isShortcutFile, planSortTarget } from '../src/core/sorter';
 import { evaluateTrashSuggestion } from '../src/core/trashAdvisor';
 import { undoSession } from '../src/core/undoJournal';
 import {
-  restoreFromMacosTrash,
-  trashFileWithMacosTracking
-} from '../src/platform/macosIcons';
+  restoreTrashedFiles,
+  trackTrashedFile
+} from '../src/platform/trash';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 let tempBase = '';
@@ -128,13 +128,13 @@ describe('macOS support', () => {
         }
       ],
       trashFn: (filePath) =>
-        trashFileWithMacosTracking(
+        trackTrashedFile(
           filePath,
           async (targetPath) => {
             // Simulate macOS Finder appending a timestamp suffix on Trash collision
             await fs.rename(targetPath, path.join(mockTrashDir, 'dup 14.32.01.txt'));
           },
-          mockTrashDir
+          async () => [mockTrashDir]
         )
     });
 
@@ -145,7 +145,7 @@ describe('macOS support', () => {
 
     const undoRes = await undoSession(session.sessionId, historyDir, {
       restoreTrashFn: (paths, items) =>
-        restoreFromMacosTrash(paths, items)
+        restoreTrashedFiles(paths, items)
     });
 
     expect(undoRes.errors).toHaveLength(0);

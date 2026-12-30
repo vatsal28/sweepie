@@ -34,4 +34,15 @@ describe('findDuplicateGroups', () => {
       'report - Copy.pdf'
     ]);
   });
+
+  it('does not read files that would have to be downloaded first', async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sweepie-dup-'));
+    await fs.writeFile(path.join(tempDir, 'video.mp4'), 'SAME');
+    await fs.writeFile(path.join(tempDir, 'video (1).mp4'), 'SAME');
+    const { entries } = await readDirectoryEntries(tempDir);
+
+    expect(await findDuplicateGroups(entries)).toHaveLength(1);
+    const online = entries.map((entry) => ({ ...entry, isOnlineOnly: true }));
+    expect(await findDuplicateGroups(online)).toEqual([]);
+  });
 });

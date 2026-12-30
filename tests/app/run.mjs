@@ -1,0 +1,235 @@
+// Drives the real app through a first launch and a real sweep, saving a picture of every step.
+// Run `npm run build` first, then `npm run test:app`. Pictures go to test-results/app.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { _electron as electron } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const pictures = path.join(here, '../../test-results/app');
+const isWindows = process.platform === 'win32';
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Shows up on the GitHub checks page as well as in the log. */
+const report = (title, detail) =>
+  console.log(process.env.GITHUB_ACTIONS ? `::notice title=${title}::${detail}` : `${title}: ${detail}`);
+
+async function open(scheme, scale) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sweepie-home-'));
+  const desktop = path.join(home, 'Desktop');
+  fs.mkdirSync(desktop);
+  const app = await electron.launch({
+    executablePath: createRequire(import.meta.url)('electron'),
+    args: [path.join(here, 'launch.cjs'), `--force-device-scale-factor=${scale}`],
+    env: {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      SWEEPIE_TEST_DESKTOP: desktop,
+      SWEEPIE_TEST_USER_DATA: path.join(home, 'user-data')
+    }
+  });
+  while (app.windows().length < 2) await wait(100);
+  const find = async (route) => {
+    for (;;) {
+      const page = app.windows().find((w) => w.url().includes(route));
+      if (page) return page;
+      await wait(100);
+    }
+  };
+  const panel = await find('#/panel');
+  const overlay = await find('#/overlay');
+  const pageErrors = [];
+  for (const page of [panel, overlay]) {
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await page.emulateMedia({ colorScheme: scheme });
+  }
+  let count = 0;
+  const picture = async (name, page = panel) => {
+    await wait(350);
+    const file = `${scheme}-${String(++count).padStart(2, '0')}-${name}.png`;
+    await page.screenshot({ path: path.join(pictures, file) });
+  };
+  const settings = () => JSON.parse(fs.readFileSync(path.join(home, '.sweepie/settings.json'), 'utf8'));
+  return { app, home, desktop, panel, overlay, picture, settings, pageErrors, scheme };
+}
+
+/** The whole screen, because the title bar and the window's own effects aren't part of the page. */
+function screenPicture(name) {
+  const script =
+    'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ' +
+    '$b = [Windows.Forms.SystemInformation]::VirtualScreen; ' +
+    '$i = New-Object Drawing.Bitmap $b.Width, $b.Height; ' +
+    '[Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); ' +
+    '$i.Save($env:TARGET)';
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
+    env: { ...process.env, TARGET: path.join(pictures, `${name}.png`) }
+  });
+}
+
+/** Anything wider than its box, or cut off without an ellipsis. */
+const findCutOff = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('button, h1, h2, p, small, span, label')]
+      .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
+      .filter((el) => getComputedStyle(el).textOverflow !== 'ellipsis' && getComputedStyle(el).display !== 'inline')
+      .map((el) => `${el.className || el.tagName}: ${el.textContent.slice(0, 40)}`)
+  );
+
+async function welcome({ panel, overlay, picture, home, desktop, settings }) {
+  const next = () => panel.click('.btn-default');
+  const heading = (text) => panel.waitForSelector(`h1:has-text("${text}")`, { timeout: 60_000 });
+  const practiceFiles = () => fs.readdirSync(path.join(home, '.sweepie/sandbox-desktop')).sort();
+
+  await heading('Welcome to Sweepie');
+  await picture('welcome');
+  await panel.click('.companion-picker button:has-text("Neko")');
+  await next();
+
+  await heading('Say hello');
+  await wait(3500);
+  const pet = async () => {
+    const box = await overlay.locator('.companion-hitbox').boundingBox();
+    await overlay.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  for (let i = 0; i < 3; i++) await pet();
+  await heading('ticklish');
+  await picture('pet');
+  await next();
+
+  await heading('made-up files');
+  await picture('practice');
+  const before = practiceFiles();
+  await next();
+  await heading('put away');
+  await picture('swept');
+  assert.notDeepEqual(practiceFiles(), before);
+  await panel.click('.btn-default:has-text("Undo")');
+  await heading('Back where it was');
+  await picture('undone');
+  assert.deepEqual(practiceFiles(), before, 'undo puts every practice file back');
+  assert.equal(await panel.locator('[role=alert]').count(), 0, 'undo reports no problems');
+  report('Practice sweep and undo', `${before.length} files back, including those from the ${isWindows ? 'Recycle Bin' : 'Trash'}`);
+  await next();
+
+  await heading('keep watch');
+  await next();
+  await panel.waitForSelector('.practice-files li');
+  await picture('arrived', overlay);
+  await heading('without a click');
+  await picture('arrival');
+  if (!isWindows) return; // The next step would ask macOS for real permissions
+  await next();
+
+  await heading('When should');
+  await picture('when');
+  await next();
+  await panel.waitForSelector('.toolbar');
+  const { onboardingDone, mode, autoSortNewFiles } = settings();
+  assert.deepEqual({ onboardingDone, mode, autoSortNewFiles }, { onboardingDone: true, mode: 'real', autoSortNewFiles: false });
+  assert.deepEqual(fs.readdirSync(desktop), [], 'nothing real was touched');
+}
+
+/** Opens a file so that Windows refuses to move it, as Word or Excel would. */
+async function holdOpen(file) {
+  const script = "$f = [IO.File]::Open($env:TARGET, 'Open', 'Read', 'None'); 'open'; Start-Sleep 600";
+  const child = spawn('powershell.exe', ['-NoProfile', '-Command', script], {
+    env: { ...process.env, TARGET: file }
+  });
+  await new Promise((resolve) => child.stdout.once('data', resolve));
+  return () => new Promise((resolve) => (child.once('exit', resolve), child.kill()));
+}
+
+async function realSweep({ panel, picture, desktop }) {
+  const write = (name, text) => fs.writeFileSync(path.join(desktop, name), text);
+  write('Café menu.pdf', 'menu');
+  write('履歴書.docx', 'cv');
+  write('Holiday.png', 'same picture');
+  write('Holiday - Copy.png', 'same picture');
+  write('Budget.xlsx', 'open in Excel');
+  write('Notes.txt', 'notes');
+  const before = fs.readdirSync(desktop).sort();
+  await panel.click('[aria-label="Look again"]');
+  await panel.waitForSelector('.action-row:has-text("Budget")');
+  await picture('desktop');
+  const release = await holdOpen(path.join(desktop, 'Budget.xlsx'));
+
+  await panel.click('.sweep-bar .btn-default');
+  await panel.waitForSelector('.notice-problem', { timeout: 90_000 });
+  const problem = await panel.textContent('.notice-problem p');
+  assert.match(problem, /“Budget\.xlsx” couldn’t be moved\. If it’s open in another app/);
+  report('A file open in another app', problem);
+  await picture('left-behind');
+  await release();
+  await panel.click('.notice-problem .btn');
+
+  await panel.click('.sidebar nav button:has-text("History")');
+  await panel.click('.history-row .btn:has-text("Undo")');
+  await panel.locator('.history-row').first().filter({ hasText: 'Undone' }).waitFor({ timeout: 60_000 });
+  await picture('history');
+  assert.deepEqual(fs.readdirSync(desktop).sort(), before, 'undo puts every real file back');
+  assert.equal(await panel.locator('.notice-problem').count(), 0);
+  report('Real sweep and undo', `${before.join(', ')} all back where they were`);
+}
+
+async function lookAround({ app, panel, overlay, picture, scheme }) {
+  screenPicture(`${scheme}-screen`);
+  const cutOff = {};
+  for (const name of ['Desktop', 'History', 'Companion', 'Settings']) {
+    await panel.click(`.sidebar nav button:has-text("${name}")`);
+    await picture(name.toLowerCase());
+    cutOff[name] = await findCutOff(panel);
+  }
+  await panel.click('[aria-label="Add folder"]');
+  await picture('add-folder');
+  await panel.keyboard.press('Escape');
+  await panel.emulateMedia({ forcedColors: 'active' });
+  await picture('contrast-settings');
+  await panel.emulateMedia({ forcedColors: 'none' });
+  await overlay.hover('.companion-hitbox');
+  await picture('companion', overlay);
+  report('Text that does not fit', JSON.stringify(cutOff));
+  const facts = await app.evaluate(async ({ BrowserWindow, app: electronApp, screen }) => {
+    const panelWindow = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('#/panel'));
+    const icon = await electronApp.getFileIcon(process.execPath, { size: 'normal' });
+    return {
+      window: panelWindow.getBounds(),
+      content: panelWindow.getContentBounds(),
+      scale: screen.getPrimaryDisplay().scaleFactor,
+      workArea: screen.getPrimaryDisplay().workArea,
+      iconScales: icon.getScaleFactors(),
+      iconPixels: icon.getScaleFactors().map((s) => icon.toBitmap({ scaleFactor: s }).length)
+    };
+  });
+  report('Window', JSON.stringify(facts));
+}
+
+fs.rmSync(pictures, { recursive: true, force: true });
+fs.mkdirSync(pictures, { recursive: true });
+for (const [scheme, scale] of [['light', 1], ['dark', 1.5]]) {
+  const run = await open(scheme, scale);
+  try {
+    await welcome(run);
+    if (isWindows) {
+      await realSweep(run);
+      await lookAround(run);
+    }
+    assert.deepEqual(run.pageErrors, []);
+    report(`Whole run, ${scheme} at ${scale * 100}%`, 'passed');
+  } catch (err) {
+    await run.picture('failed').catch(() => undefined);
+    const heading = await run.panel.textContent('h1').catch(() => 'no window');
+    const problem = await run.panel.locator('[role=alert]').allTextContents().catch(() => []);
+    const line = `${err.message} | on “${heading}” | shown: ${problem.join(' ')} | page errors: ${run.pageErrors.join(' ')}`;
+    console.log(`::error title=App test (${scheme})::${line.replace(/\s*\n\s*/g, ' ')}`);
+    process.exitCode = 1;
+  } finally {
+    await run.app.evaluate(({ app }) => app.exit()).catch(() => undefined);
+    await wait(500);
+    fs.rmSync(run.home, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+}

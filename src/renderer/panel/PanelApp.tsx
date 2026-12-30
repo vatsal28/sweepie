@@ -18,7 +18,8 @@ import type {
   UndoSession
 } from '../../core/types';
 import { BUILTIN_CHARACTERS, CharacterAvatar, MOCHI_MANIFEST } from '../characters/registry';
-import { countOf, countSweepable, errorText } from '../format';
+import { countOf, countSweepable, describeFailures, errorText } from '../format';
+import { isWindows } from '../platform';
 import { Welcome } from '../welcome/Welcome';
 import { CompanionView } from './CompanionView';
 import { DesktopView, SweepBar } from './DesktopView';
@@ -120,6 +121,8 @@ export const PanelApp: React.FC = () => {
         setSweeping(false);
         if (event.phase === 'finished') {
           setOfferLineUp(event.session?.records.some((r) => r.status !== 'failed') ?? false);
+          const failures = event.session && describeFailures(event.session, isWindows());
+          if (failures) setProblem(failures);
         }
         void refreshHistory();
         void runScan();

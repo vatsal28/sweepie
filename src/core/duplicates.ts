@@ -9,6 +9,8 @@ export interface FileEntryMeta {
   sizeBytes: number;
   mtimeMs: number;
   birthtimeMs: number;
+  /** Kept in OneDrive or iCloud and not on this computer, so reading it would download it. */
+  isOnlineOnly?: boolean;
 }
 
 export interface DuplicateGroup {
@@ -59,7 +61,7 @@ export async function findDuplicateGroups(
   const bySize = new Map<number, FileEntryMeta[]>();
 
   for (const entry of entries) {
-    if (entry.isDirectory || entry.sizeBytes <= 0) continue;
+    if (entry.isDirectory || entry.sizeBytes <= 0 || entry.isOnlineOnly) continue;
     const bucket = bySize.get(entry.sizeBytes) ?? [];
     bucket.push(entry);
     bySize.set(entry.sizeBytes, bucket);

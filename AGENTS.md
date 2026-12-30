@@ -25,7 +25,7 @@ sweepie/
 │   │   ├── windowsIcons.ts  # TS wrapper around platform scripts
 │   │   ├── getDesktopIcons.ps1       # Read icon full paths + (x,y) + raw (rawX,rawY) via IFolderView
 │   │   ├── setDesktopIcons.ps1       # Restore icon positions via IFolderView::SelectAndPositionItems
-│   │   ├── restoreFromRecycleBin.ps1 # Locale-independent Recycle Bin restore via Shell.Application
+│   │   ├── trash.ts                 # Finds and restores trashed items by file identity, never by name
 │   │   └── customCharacters.ts       # Loader for user PNG sprite packs in ~/.sweepie/characters/
 │   ├── main/                # Electron main process (windows, tray, live fs.watch, IPC)
 │   ├── preload/             # Typed contextBridge API (window.sweepie)

@@ -97,7 +97,9 @@ export async function readDirectoryEntries(rootDir: string): Promise<{
         isDirectory: stat.isDirectory(),
         sizeBytes: stat.isDirectory() ? 0 : stat.size,
         mtimeMs: stat.mtimeMs,
-        birthtimeMs: stat.birthtimeMs
+        birthtimeMs: stat.birthtimeMs,
+        // Small files can be stored without any blocks of their own, so they don't tell us anything
+        isOnlineOnly: !stat.isDirectory() && stat.size > 4096 && stat.blocks === 0
       });
     } catch {
       skippedCount++;

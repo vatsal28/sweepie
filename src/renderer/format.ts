@@ -1,5 +1,5 @@
 import { getReclaimableBytes, willBeSorted } from '../core/planSummary';
-import type { SweepPlan, SweepSettings } from '../core/types';
+import type { SweepPlan, SweepSettings, UndoSession } from '../core/types';
 
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 KB';
@@ -34,6 +34,20 @@ export function describeSweep(plan: SweepPlan, settings: SweepSettings, trashNam
   ]
     .filter(Boolean)
     .join(', ');
+}
+
+/** Names what a sweep had to leave behind, or an empty string if it moved everything. */
+export function describeFailures({ records }: UndoSession, isWindows: boolean): string {
+  const failed = records.filter((r) => r.status === 'failed');
+  if (failed.length === 0) return '';
+  const isOne = failed.length === 1;
+  const name = failed[0].sourcePath.split(/[\\/]/).pop();
+  const what = isOne ? `“${name}” couldn’t be moved.` : `${failed.length} files couldn’t be moved.`;
+  // Windows won't move a file while an app has it open
+  const hint = isOne
+    ? 'If it’s open in another app, close it and sweep again.'
+    : 'If any are open in another app, close them and sweep again.';
+  return isWindows ? `${what} ${hint}` : what;
 }
 
 /** Everything a sweep would act on, including unchecked suggestions that will be sorted. */

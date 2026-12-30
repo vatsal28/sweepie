@@ -30,7 +30,8 @@ async function exists(filePath: string): Promise<boolean> {
   }
 }
 
-async function resolveRestorePath(originalPath: string): Promise<string> {
+/** The original path, or a free name beside it if something else is there now. */
+export async function resolveRestorePath(originalPath: string): Promise<string> {
   if (!(await exists(originalPath))) return originalPath;
   const dir = path.dirname(originalPath);
   const ext = path.extname(originalPath);

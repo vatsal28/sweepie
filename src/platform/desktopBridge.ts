@@ -3,25 +3,24 @@ import type { TrashedItemRef } from '../core/undoJournal';
 import {
   createMacosDesktopPositionSession,
   getMacosDesktopIcons,
-  restoreFromMacosTrash,
   restoreMacosDesktopIconPositions,
   trashMacosItem
 } from './macosIcons';
+import { restoreTrashedFiles, type TrashRestoreOutput } from './trash';
 import {
   createDesktopPositionSession as createWindowsDesktopPositionSession,
   getWindowsDesktopIcons,
   restoreFromWindowsRecycleBin,
   restoreWindowsDesktopIconPositions,
+  trashWindowsItem,
   type DesktopPositionSession,
   type IconPositionRestoreOutput,
-  type RecycleBinRestoreOutput,
   type ScreenPointConverter
 } from './windowsIcons';
 
 export type {
   DesktopPositionSession,
   IconPositionRestoreOutput,
-  RecycleBinRestoreOutput,
   ScreenPointConverter
 };
 
@@ -66,6 +65,9 @@ export async function trashDesktopItem(
   if (process.platform === 'darwin') {
     return trashMacosItem(filePath, nativeTrashFn);
   }
+  if (process.platform === 'win32') {
+    return trashWindowsItem(filePath, nativeTrashFn);
+  }
   await nativeTrashFn(filePath);
   return undefined;
 }
@@ -73,12 +75,12 @@ export async function trashDesktopItem(
 export async function restoreFromSystemTrash(
   filePaths: string[],
   trashedItems?: TrashedItemRef[]
-): Promise<RecycleBinRestoreOutput> {
+): Promise<TrashRestoreOutput> {
   if (process.platform === 'darwin') {
-    return restoreFromMacosTrash(filePaths, trashedItems);
+    return restoreTrashedFiles(filePaths, trashedItems);
   }
   if (process.platform === 'win32') {
-    return restoreFromWindowsRecycleBin(filePaths);
+    return restoreFromWindowsRecycleBin(filePaths, trashedItems);
   }
   return { restored: [], notFound: filePaths, errors: [] };
 }

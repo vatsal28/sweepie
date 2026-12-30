@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeSweepActions } from '../src/core/executor';
 import { undoSession } from '../src/core/undoJournal';
 import {
-  restoreFromMacosTrash,
-  trashFileWithMacosTracking
-} from '../src/platform/macosIcons';
+  restoreTrashedFiles,
+  trackTrashedFile
+} from '../src/platform/trash';
 
 const OLD = 'OLD resume, trashed months ago';
 const CURRENT = 'CURRENT resume';
@@ -60,13 +60,13 @@ function sweepResume(trashFn: (filePath: string) => Promise<string | void>) {
         selected: true
       }
     ],
-    trashFn: (filePath) => trashFileWithMacosTracking(filePath, trashFn, trashDir)
+    trashFn: (filePath) => trackTrashedFile(filePath, trashFn, async () => [trashDir])
   });
 }
 
 const undo = (sessionId: string) =>
   undoSession(sessionId, historyDir, {
-    restoreTrashFn: (paths, items) => restoreFromMacosTrash(paths, items)
+    restoreTrashFn: (paths, items) => restoreTrashedFiles(paths, items)
   });
 
 describe('macOS Trash undo never restores the wrong file', () => {
