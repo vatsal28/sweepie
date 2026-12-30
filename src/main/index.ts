@@ -1,6 +1,7 @@
 import { app, ipcMain, type Tray } from 'electron';
 import path from 'node:path';
 import { loadSettings } from '../core/config';
+import { registerAccessHandlers } from './access';
 import { registerIpcHandlers } from './ipc';
 import { buildSweepieMenu, installApplicationMenu, type MenuActions } from './menus';
 import { registerNativeAssets } from './nativeAssets';
@@ -38,21 +39,28 @@ if (!gotLock) {
 
     const initialSettings = await loadSettings();
     const overlay = createOverlayWindow();
-    const panel = createPanelWindow(isQuittingRef, !initialSettings.startHiddenToCompanion);
+    const panel = createPanelWindow(
+      isQuittingRef,
+      !initialSettings.onboardingDone || !initialSettings.startHiddenToCompanion
+    );
     windows = { overlay, panel };
 
     const controller = registerIpcHandlers(windows);
     disposeIpc = controller.dispose;
     registerNativeAssets([overlay, panel]);
+    registerAccessHandlers();
+
+    const showView = (view: string) => {
+      focusPanel();
+      panel.webContents.send('sweepie:show-view', view);
+    };
 
     const actions: MenuActions = {
       sweep: () => controller.sendToOverlay({ type: 'trigger-quick-sweep' }),
       undoLastSweep: () => void controller.undoLastSweep(),
       openPanel: focusPanel,
-      openSettings: () => {
-        focusPanel();
-        panel.webContents.send('sweepie:show-view', 'settings');
-      },
+      openSettings: () => showView('settings'),
+      openWelcome: () => showView('welcome'),
       callCompanion: () => controller.sendToOverlay({ type: 'summon' }),
       releaseDustBunny: () => controller.sendToOverlay({ type: 'spawn-dust-bunny' }),
       toggleQuietMode: () => void controller.toggleQuietMode(),

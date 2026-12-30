@@ -70,6 +70,8 @@ export interface SortRule {
 }
 
 export interface SweepSettings {
+  /** False until someone finishes or skips the welcome. */
+  onboardingDone: boolean;
   mode: 'sandbox' | 'real';
   activeCharacterId: string;
   ignoreShortcuts: boolean;

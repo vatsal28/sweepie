@@ -73,7 +73,7 @@ beforeEach(async () => {
   const unsubscribe = () => undefined;
   window.sweepie = {
     platform: 'darwin',
-    getSettings: async () => ({ ...DEFAULT_SETTINGS, mode: 'real' }),
+    getSettings: async () => ({ ...DEFAULT_SETTINGS, onboardingDone: true, mode: 'real' }),
     saveSettings: async (next: SweepSettings) => {
       saved.push(next);
       return next;

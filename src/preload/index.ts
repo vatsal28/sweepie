@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { AccessKind } from '../main/access';
 import type {
   ArrangeIconsResult,
   CharacterManifest,
@@ -37,6 +38,8 @@ export interface SweepieBridge {
   showCompanionMenu: () => void;
   getFileIcons: (paths: string[], size: 'list' | 'desktop') => Promise<Record<string, string>>;
   getAccentColor: () => Promise<string | null>;
+  requestAccess: (kind: AccessKind) => Promise<boolean>;
+  openPrivacySettings: (kind: AccessKind) => Promise<void>;
   openPanelIfHidden: () => void;
   summonCompanion: () => void;
   onOverlayCommand: (listener: (cmd: OverlayCommand) => void) => () => void;
@@ -79,6 +82,8 @@ const api: SweepieBridge = {
   showCompanionMenu: () => ipcRenderer.send('sweepie:show-companion-menu'),
   getFileIcons: (paths, size) => ipcRenderer.invoke('sweepie:get-file-icons', paths, size),
   getAccentColor: () => ipcRenderer.invoke('sweepie:get-accent-color'),
+  requestAccess: (kind) => ipcRenderer.invoke('sweepie:request-access', kind),
+  openPrivacySettings: (kind) => ipcRenderer.invoke('sweepie:open-privacy-settings', kind),
   openPanelIfHidden: () => ipcRenderer.send('sweepie:open-panel-if-hidden'),
   summonCompanion: () => ipcRenderer.send('sweepie:summon-companion'),
   onOverlayCommand: (listener) => subscribe('sweepie:overlay-command', listener),

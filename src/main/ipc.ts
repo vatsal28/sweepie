@@ -39,6 +39,7 @@ import {
   restoreFromSystemTrash,
   trashDesktopItem
 } from '../platform/desktopBridge';
+import { explainReadError } from './access';
 import { DesktopWorkQueue } from './desktopWorkQueue';
 import { focusPanelWindow, type AppWindows } from './windows';
 
@@ -593,6 +594,8 @@ export function registerIpcHandlers(windows: AppWindows): {
       isSandbox: settings.mode === 'sandbox',
       settings,
       iconPoints
+    }).catch((err) => {
+      throw explainReadError(err);
     });
   });
 

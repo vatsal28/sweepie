@@ -8,13 +8,15 @@ interface SettingsViewProps {
   isMac: boolean;
   trashName: string;
   onChange: (patch: Partial<SweepSettings>) => void;
+  onShowWelcome: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   isMac,
   trashName,
-  onChange
+  onChange,
+  onShowWelcome
 }) => (
   <>
     <Group title="New files" note={settings.quietMode && 'Paused while quiet mode is on.'}>
@@ -114,6 +116,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         checked={!settings.instantQuickSweep}
         onChange={(ask) => onChange({ instantQuickSweep: !ask })}
       />
+      <div className="form-row">
+        <span className="form-label">See the welcome again</span>
+        <button type="button" className="btn" onClick={onShowWelcome}>
+          Show
+        </button>
+      </div>
     </Group>
   </>
 );

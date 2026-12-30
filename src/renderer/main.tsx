@@ -5,6 +5,7 @@ import { PanelApp } from './panel/PanelApp';
 import { followSystemLook } from './systemLook';
 import './styles/base.css';
 import './styles/panel.css';
+import './styles/welcome.css';
 import './styles/overlay.css';
 
 const isOverlay = window.location.hash.startsWith('#/overlay');

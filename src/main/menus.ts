@@ -16,6 +16,7 @@ export interface MenuActions {
   undoLastSweep: () => void;
   openPanel: () => void;
   openSettings: () => void;
+  openWelcome: () => void;
   callCompanion: () => void;
   releaseDustBunny: () => void;
   toggleQuietMode: () => void;
@@ -91,7 +92,8 @@ export function installApplicationMenu(actions: MenuActions): void {
         submenu: [{ label: 'Open Sweepie', accelerator: 'Command+0', click: actions.openPanel }, { role: 'close' }]
       },
       { role: 'editMenu' },
-      { role: 'windowMenu' }
+      { role: 'windowMenu' },
+      { role: 'help', submenu: [{ label: 'Welcome to Sweepie', click: actions.openWelcome }] }
     ])
   );
 }

@@ -10,7 +10,7 @@ Sweepie tidies your desktop. A small pixel-art companion walks over to each file
 - **Undoes any sweep.** Files, Trash items and icon positions go back where they were. Sweepie never deletes anything permanently.
 - **Puts new files away as they arrive**, if you want it to. It waits for downloads to finish first.
 - **Lines up the icons** that are left, unless Finder or Windows is already arranging them.
-- **Starts with practice files**, so you can see what a sweep does before pointing it at your own desktop.
+- **Starts with practice files.** The welcome has you sweep them and undo it before Sweepie goes near your own desktop.
 
 There are seven companions, and you can [add your own](#creating-a-custom-character-pack). Drag one anywhere, point at it for controls, or right-click it for the menu. Quiet Mode puts it to sleep.
 
@@ -25,7 +25,7 @@ npm install
 npm run dev
 ```
 
-The first run opens with practice files. Switch to **My Desktop** in the main window when you're ready.
+The first run opens the welcome. To see it again, choose **Settings > See the welcome again**, or **Help > Welcome to Sweepie** on a Mac.
 
 ## Build & Package (macOS & Windows)
 

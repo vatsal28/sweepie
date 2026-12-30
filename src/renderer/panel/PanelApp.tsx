@@ -19,6 +19,7 @@ import type {
 } from '../../core/types';
 import { BUILTIN_CHARACTERS, CharacterAvatar, MOCHI_MANIFEST } from '../characters/registry';
 import { countOf, countSweepable, errorText } from '../format';
+import { Welcome } from '../welcome/Welcome';
 import { CompanionView } from './CompanionView';
 import { DesktopView, SweepBar } from './DesktopView';
 import { HistoryView } from './HistoryView';
@@ -47,6 +48,7 @@ const RESCAN_SETTINGS: Array<keyof SweepSettings> = [
 
 export const PanelApp: React.FC = () => {
   const [view, setView] = useState<ViewId>('desktop');
+  const [replayingWelcome, setReplayingWelcome] = useState(false);
   const [settings, setSettings] = useState<SweepSettings | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -61,6 +63,13 @@ export const PanelApp: React.FC = () => {
   const [history, setHistory] = useState<UndoSession[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+
+  // The welcome runs a practice sweep, which would stop a real one
+  const isBusy = useRef(false);
+  isBusy.current = sweeping || undoingId !== null;
+  const replayWelcome = useCallback(() => {
+    if (!isBusy.current) setReplayingWelcome(true);
+  }, []);
 
   /** Good news shows under the title for a moment. Problems stay until you dismiss them. */
   const notify = useCallback((text: string) => {
@@ -128,11 +137,12 @@ export const PanelApp: React.FC = () => {
       }),
       window.sweepie.onSettingsChanged(setSettings),
       window.sweepie.onShowView((next) => {
-        if (VIEWS.some(({ id }) => id === next)) setView(next as ViewId);
+        if (next === 'welcome') replayWelcome();
+        else if (VIEWS.some(({ id }) => id === next)) setView(next as ViewId);
       })
     ];
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [notify, refreshHistory, runScan]);
+  }, [notify, refreshHistory, replayWelcome, runScan]);
 
   const isMac = window.sweepie.platform === 'darwin';
   const trashName = isMac ? 'Trash' : 'Recycle Bin';
@@ -234,6 +244,25 @@ export const PanelApp: React.FC = () => {
   };
 
   if (!settings) return null;
+
+  if (replayingWelcome || !settings.onboardingDone) {
+    return (
+      <Welcome
+        characters={allCharacters}
+        active={activeManifest}
+        settings={settings}
+        isMac={isMac}
+        trashName={trashName}
+        onChange={updateSettings}
+        onDone={() => {
+          setReplayingWelcome(false);
+          setOfferLineUp(false);
+          setView('desktop');
+          setMessage(null);
+        }}
+      />
+    );
+  }
 
   const isPractice = settings.mode === 'sandbox';
   const waiting = plan ? countSweepable(plan, settings) : 0;
@@ -430,6 +459,7 @@ export const PanelApp: React.FC = () => {
               isMac={isMac}
               trashName={trashName}
               onChange={(patch) => void updateSettings(patch)}
+              onShowWelcome={replayWelcome}
             />
           )}
         </main>

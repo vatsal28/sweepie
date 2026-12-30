@@ -504,6 +504,10 @@ export const OverlayStage: React.FC = () => {
     ]).then(([s, custom, icons]) => {
       setSettings(s);
       if (!s.showSpeechBubbles) setSpeech(null);
+      else if (!s.onboardingDone) {
+        const name = [...BUILTIN_CHARACTERS, ...custom].find((c) => c.id === s.activeCharacterId)?.name;
+        setSpeech(`Hello, I’m ${name ?? 'new here'}.`);
+      }
       setCharacterId(s.activeCharacterId);
       setCustomChars(custom);
       setSandboxIcons(icons);
@@ -570,7 +574,12 @@ export const OverlayStage: React.FC = () => {
           showBubble(pickSpeechLine(manifestRef.current, 'idle'), 2200);
         }
       }
-      if (cmd.type === 'set-character' && cmd.characterId) {
+      // Every saved setting repeats the current character, so ignore the ones that change nothing
+      if (
+        cmd.type === 'set-character' &&
+        cmd.characterId &&
+        cmd.characterId !== manifestRef.current.id
+      ) {
         setCharacterId(cmd.characterId);
         magicSpellRef.current = null;
         setMagicSpell(null);

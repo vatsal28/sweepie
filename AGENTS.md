@@ -36,6 +36,7 @@ sweepie/
 │       │   └── dexter/               # 32-bit pixel Forensic Neat-Freak + Broom
 │       ├── characters/               # Character registry, SpriteSheetRenderer, SVG Classic rigs
 │       ├── overlay/                  # Transparent click-through desktop companion stage & idle engine
+│       ├── welcome/                  # First launch: companion, practice sweep, macOS access, when to tidy
 │       ├── panel/                    # Main window (Desktop, History, Companion, Settings)
 │       └── utils/sound.ts            # Zero-dependency Web Audio sound synthesizer
 ├── assets/
@@ -54,7 +55,7 @@ sweepie/
 1. **Never permanently delete user files** (`fs.unlink` / `fs.rm` on user desktop items). All deletions MUST route through the OS Trash / Recycle Bin (`electron.shell.trashItem()` or native `FileManager.trashItem`).
 2. **Never bypass path containment** in `src/core/executor.ts` (`isStrictlyInsideDir`) or touch protected system files (`desktop.ini`, `.DS_Store`, `.localized`).
 3. **Keep `src/core/` free of Electron and OS-specific imports** so all tests run headlessly via `npm test`.
-4. **Always default to Sandbox Mode** on first launch so new users and demo recorders can test safely before touching their real Desktop.
+4. **Always default to Sandbox Mode** on first launch so new users and demo recorders can test safely before touching their real Desktop. Only finishing the welcome, or choosing My Desktop, may switch to it, and automatic sorting stays off until someone turns it on.
 5. **Zero-injection OS APIs only** — never read/write another system process's memory. Use documented Shell COM on Windows and documented AppleScript/JXA/AppKit/Foundation APIs on macOS.
 
 ---

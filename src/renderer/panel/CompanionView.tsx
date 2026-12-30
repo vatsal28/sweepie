@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { CharacterManifest, SweepSettings } from '../../core/types';
 import { CharacterAvatar } from '../characters/registry';
+import { CompanionPicker } from './CompanionPicker';
 import { Group, SelectRow, SwitchRow } from './controls';
 
 interface CompanionViewProps {
@@ -18,7 +19,6 @@ export const CompanionView: React.FC<CompanionViewProps> = ({
   onChange,
   onReloadCustom
 }) => {
-  const [previewId, setPreviewId] = useState<string | null>(null);
   const { quietMode } = settings;
   return (
     <>
@@ -33,29 +33,11 @@ export const CompanionView: React.FC<CompanionViewProps> = ({
         </div>
       </div>
 
-      <div className="companion-picker" role="radiogroup" aria-label="Companion">
-        {characters.map((character) => (
-          <button
-            key={character.id}
-            type="button"
-            role="radio"
-            aria-checked={character.id === active.id}
-            onClick={() => onChange({ activeCharacterId: character.id })}
-            onMouseEnter={() => setPreviewId(character.id)}
-            onMouseLeave={() => setPreviewId(null)}
-          >
-            <span className="companion-thumb">
-              <CharacterAvatar
-                manifest={character}
-                state={previewId === character.id ? 'sweep' : 'idle'}
-                playing={previewId === character.id}
-                size={72}
-              />
-            </span>
-            {character.name}
-          </button>
-        ))}
-      </div>
+      <CompanionPicker
+        characters={characters}
+        activeId={active.id}
+        onPick={(activeCharacterId) => onChange({ activeCharacterId })}
+      />
 
       <Group title="Behavior">
         <SwitchRow

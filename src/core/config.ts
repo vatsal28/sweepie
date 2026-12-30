@@ -44,6 +44,7 @@ export const PROTECTED_NAMES = new Set([
 ]);
 
 export const DEFAULT_SETTINGS: SweepSettings = {
+  onboardingDone: false,
   mode: 'sandbox',
   activeCharacterId: 'mochi',
   ignoreShortcuts: true,
@@ -63,13 +64,20 @@ export const DEFAULT_SETTINGS: SweepSettings = {
   autoNap: true,
   dustBunnyHunt: true,
   clutterWatchdog: true,
-  autoSortNewFiles: true,
+  // Off until someone chooses it: moving files uninvited is no way to say hello
+  autoSortNewFiles: false,
   cursorPeek: true,
   moveUnsureToReview: true,
   reviewFolderName: 'For Review',
   sortUncheckedTrashSuggestions: true,
   customRules: DEFAULT_SORT_RULES,
   ignorePatterns: []
+};
+
+/** Settings saved before the welcome existed belong to people who already know their way around. */
+const SAVED_BEFORE_WELCOME: Partial<SweepSettings> = {
+  onboardingDone: true,
+  autoSortNewFiles: true
 };
 
 export function getSweepieDataDir(): string {
@@ -98,6 +106,7 @@ export async function loadSettings(settingsPath = getSettingsPath()): Promise<Sw
     const parsed = JSON.parse(raw) as Partial<SweepSettings>;
     return {
       ...DEFAULT_SETTINGS,
+      ...(parsed.onboardingDone === undefined && SAVED_BEFORE_WELCOME),
       ...parsed,
       reviewFolderName:
         typeof parsed.reviewFolderName === 'string' && parsed.reviewFolderName.trim().length > 0

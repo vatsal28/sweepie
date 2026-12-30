@@ -115,6 +115,21 @@ async function resolveRestorePath(originalPath: string): Promise<string> {
 }
 
 /**
+ * Sends Finder one harmless question, which makes macOS ask for permission the first time.
+ * Resolves to whether Finder answered. Allows plenty of time for someone to read the prompt.
+ */
+export function askForFinderAccess(): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(
+      '/usr/bin/osascript',
+      ['-l', 'JavaScript', '-e', "Application('Finder').desktop.name()"],
+      { timeout: 180_000 },
+      (err) => resolve(!err)
+    );
+  });
+}
+
+/**
  * Queries real macOS Desktop icon logical screen coordinates via Finder JXA.
  */
 export async function getMacosDesktopIcons(
