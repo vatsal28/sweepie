@@ -107,6 +107,13 @@ async function welcome({ panel, overlay, picture, home, desktop, settings }) {
 
   await heading('made-up files');
   await picture('practice');
+  await picture('practice-desktop', overlay);
+  const iconSizes = await overlay.evaluate(() =>
+    [...document.querySelectorAll('.desktop-icon')].map(
+      (el) => `${el.textContent.split('.').pop()} ${el.querySelector('img')?.naturalWidth}`
+    )
+  );
+  report('Practice icon pixels', iconSizes.join(', '));
   const before = practiceFiles();
   await next();
   await heading('put away');
@@ -291,4 +298,4 @@ for (const [scheme, scale] of [['light', 1], ['dark', 1.5]]) {
     await lookAround(run, scheme);
   });
 }
-await check('Reminders', 'light', 2, reminder, QUICK_REMINDER);
+await check('Reminders', 'light', 1, reminder, QUICK_REMINDER);
