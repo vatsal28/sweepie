@@ -42,12 +42,15 @@ export interface SweepieBridge {
   openPrivacySettings: (kind: AccessKind) => Promise<void>;
   openPanelIfHidden: () => void;
   summonCompanion: () => void;
+  notifyPetted: (tickled: boolean) => void;
+  demonstrateNewFile: () => Promise<string | null>;
   onOverlayCommand: (listener: (cmd: OverlayCommand) => void) => () => void;
   onSweepProgress: (listener: (event: SweepProgressEvent) => void) => () => void;
   onDesktopChanged: (listener: (event: DesktopChangeEvent) => void) => () => void;
   onSettingsChanged: (listener: (settings: SweepSettings) => void) => () => void;
   onAccentColorChanged: (listener: (color: string | null) => void) => () => void;
   onShowView: (listener: (view: string) => void) => () => void;
+  onCompanionPetted: (listener: (tickled: boolean) => void) => () => void;
 }
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
@@ -86,12 +89,15 @@ const api: SweepieBridge = {
   openPrivacySettings: (kind) => ipcRenderer.invoke('sweepie:open-privacy-settings', kind),
   openPanelIfHidden: () => ipcRenderer.send('sweepie:open-panel-if-hidden'),
   summonCompanion: () => ipcRenderer.send('sweepie:summon-companion'),
+  notifyPetted: (tickled) => ipcRenderer.send('sweepie:companion-petted', tickled),
+  demonstrateNewFile: () => ipcRenderer.invoke('sweepie:demonstrate-new-file'),
   onOverlayCommand: (listener) => subscribe('sweepie:overlay-command', listener),
   onSweepProgress: (listener) => subscribe('sweepie:sweep-progress', listener),
   onDesktopChanged: (listener) => subscribe('sweepie:desktop-changed', listener),
   onSettingsChanged: (listener) => subscribe('sweepie:settings-changed', listener),
   onAccentColorChanged: (listener) => subscribe('sweepie:accent-color', listener),
-  onShowView: (listener) => subscribe('sweepie:show-view', listener)
+  onShowView: (listener) => subscribe('sweepie:show-view', listener),
+  onCompanionPetted: (listener) => subscribe('sweepie:companion-petted', listener)
 };
 
 contextBridge.exposeInMainWorld('sweepie', api);

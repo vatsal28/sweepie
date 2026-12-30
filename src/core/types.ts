@@ -194,6 +194,8 @@ export interface OverlayCommand {
   stepIndex?: number;
   totalSteps?: number;
   success?: boolean;
+  /** Where to come when called. */
+  summonPos?: { x: number; y: number };
   summaryText?: string;
   promptArrange?: boolean;
   spottedFile?: {
@@ -204,7 +206,7 @@ export interface OverlayCommand {
 }
 
 export type DesktopChangeEvent =
-  | { reason: 'new-file'; fileName: string }
+  | { reason: 'new-file'; fileName: string; filePath: string }
   | { reason: 'auto-sort'; movedCount: number }
   | { reason: 'undo' };
 

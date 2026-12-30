@@ -36,7 +36,7 @@ sweepie/
 │       │   └── dexter/               # 32-bit pixel Forensic Neat-Freak + Broom
 │       ├── characters/               # Character registry, SpriteSheetRenderer, SVG Classic rigs
 │       ├── overlay/                  # Transparent click-through desktop companion stage & idle engine
-│       ├── welcome/                  # First launch: companion, practice sweep, macOS access, when to tidy
+│       ├── welcome/                  # First launch: companion, petting, practice sweep, a new file arriving, macOS access, when to tidy
 │       ├── panel/                    # Main window (Desktop, History, Companion, Settings)
 │       └── utils/sound.ts            # Zero-dependency Web Audio sound synthesizer
 ├── assets/

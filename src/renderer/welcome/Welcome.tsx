@@ -3,10 +3,12 @@ import type { CharacterManifest, SweepPlan, SweepSettings } from '../../core/typ
 import { errorText } from '../format';
 import { CompanionPicker } from '../panel/CompanionPicker';
 import { AccessStep } from './AccessStep';
+import { ArrivalStep } from './ArrivalStep';
+import { PetStep } from './PetStep';
 import { PracticeStep } from './PracticeStep';
 import { StepFrame } from './StepFrame';
 
-type StepId = 'companion' | 'practice' | 'access' | 'when';
+type StepId = 'companion' | 'pet' | 'practice' | 'arrival' | 'access' | 'when';
 
 interface WelcomeProps {
   characters: CharacterManifest[];
@@ -18,7 +20,7 @@ interface WelcomeProps {
   onDone: () => void;
 }
 
-/** First launch: choose a companion, see a sweep and an undo, give access, choose when it tidies. */
+/** First launch: meet a companion, watch it work on practice files, then set up your own Desktop. */
 export const Welcome: React.FC<WelcomeProps> = ({
   characters,
   active,
@@ -30,8 +32,8 @@ export const Welcome: React.FC<WelcomeProps> = ({
 }) => {
   // Windows needs no permission to read the Desktop
   const steps: StepId[] = isMac
-    ? ['companion', 'practice', 'access', 'when']
-    : ['companion', 'practice', 'when'];
+    ? ['companion', 'pet', 'practice', 'arrival', 'access', 'when']
+    : ['companion', 'pet', 'practice', 'arrival', 'when'];
   const [step, setStep] = useState<StepId>('companion');
   const [practicePlan, setPracticePlan] = useState<SweepPlan | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -70,6 +72,18 @@ export const Welcome: React.FC<WelcomeProps> = ({
 
   const frame = { heading, position: position + 1, total: steps.length, onBack: goBack, onSkip: skip };
 
+  if (step === 'pet') {
+    return (
+      <PetStep
+        frame={frame}
+        companionName={active.name}
+        preparing={preparing}
+        problem={problem}
+        onNext={() => void startPractice()}
+      />
+    );
+  }
+
   if (step === 'practice' && practicePlan) {
     return (
       <PracticeStep
@@ -81,6 +95,10 @@ export const Welcome: React.FC<WelcomeProps> = ({
         onNext={goNext}
       />
     );
+  }
+
+  if (step === 'arrival') {
+    return <ArrivalStep frame={frame} companionName={active.name} onNext={goNext} />;
   }
 
   if (step === 'access') {
@@ -131,8 +149,7 @@ export const Welcome: React.FC<WelcomeProps> = ({
       {...frame}
       title="Welcome to Sweepie"
       body="Choose a companion. It lives on your desktop and puts your files away."
-      problem={problem}
-      primary={{ label: 'Continue', disabled: preparing, onClick: () => void startPractice() }}
+      primary={{ label: 'Continue', onClick: goNext }}
     >
       <CompanionPicker
         characters={characters}

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { willBeSorted } from '../../core/planSummary';
 import type { SweepPlan, SweepSettings, UndoSession } from '../../core/types';
-import { FileIcon, useFileIcons } from '../fileIcons';
+import { useFileIcons } from '../fileIcons';
 import { countOf, errorText } from '../format';
+import { PracticeFile } from './PracticeFile';
 import { StepFrame, type FrameProps } from './StepFrame';
 
 type Phase = 'ready' | 'sweeping' | 'swept' | 'undoing' | 'undone';
@@ -145,18 +146,19 @@ export const PracticeStep: React.FC<PracticeStepProps> = ({
       <ul className="practice-files">
         {files.map((file) => {
           const isAway = movedIds.has(file.id) && phase !== 'undone';
+          const note = isAway
+            ? `Moved to ${file.destination}`
+            : phase === 'undone'
+              ? 'Put back'
+              : 'Not moved yet';
           return (
-            <li key={file.id} className={isAway ? 'is-away' : undefined}>
-              <FileIcon src={iconFor(file.path)} />
-              <span>
-                <span className="action-filename">{file.name}</span>
-                <small>{isAway
-                    ? `Moved to ${file.destination}`
-                    : phase === 'undone'
-                      ? 'Put back'
-                      : 'Not moved yet'}</small>
-              </span>
-            </li>
+            <PracticeFile
+              key={file.id}
+              icon={iconFor(file.path)}
+              name={file.name}
+              note={note}
+              isAway={isAway}
+            />
           );
         })}
       </ul>

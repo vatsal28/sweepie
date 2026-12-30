@@ -10,20 +10,30 @@ import type {
   UndoResult,
   UndoSession
 } from '../src/core/types';
+import { DEFAULT_SETTINGS } from '../src/core/config';
 import type { AppWindows } from '../src/main/windows';
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
-const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, Handler>() }));
+const { handlers, paths } = vi.hoisted(() => ({
+  handlers: new Map<string, Handler>(),
+  paths: { desktop: '' }
+}));
 
 vi.mock('electron', () => {
   const register = (channel: string, handler: Handler) => handlers.set(channel, handler);
   return {
-    app: { getPath: () => '' },
+    app: { getPath: () => paths.desktop },
     ipcMain: { on: register, handle: register },
     screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }) },
     shell: {}
   };
 });
+
+// Asking Finder where icons are would reach outside the test
+vi.mock('../src/platform/desktopBridge', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/platform/desktopBridge')>()),
+  getDesktopIcons: async () => []
+}));
 
 const invoke = <T>(channel: string, ...args: unknown[]) =>
   handlers.get(`sweepie:${channel}`)!({}, ...args) as Promise<T>;
@@ -46,6 +56,8 @@ beforeEach(async () => {
   vi.spyOn(os, 'homedir').mockReturnValue(home);
   historyDir = path.join(home, '.sweepie', 'history');
   practiceDesktop = path.join(home, '.sweepie', 'sandbox-desktop');
+  paths.desktop = path.join(home, 'Desktop');
+  await fs.mkdir(paths.desktop);
   overlayCommands = [];
   progressEvents = [];
   onSwept = () => {};
@@ -159,3 +171,43 @@ it('does not claim a full undo when a trashed file could not be restored', async
   expect(done?.summaryText).toMatch(/1 file may still be in the (Trash|Recycle Bin)/);
   expect(done?.success).toBe(false);
 }, 30_000);
+
+describe('showing a new file being put away', () => {
+  it('works while automatic sorting is off, and leaves it off', async () => {
+    const folder = await invoke<string | null>('demonstrate-new-file');
+
+    expect(folder).toBe('Documents');
+    const sorted = await fs.readdir(path.join(practiceDesktop, 'Documents'));
+    expect(sorted).toEqual([expect.stringMatching(/^Vacation.Plans\.pdf$/)]);
+    expect(await invoke('get-settings')).toMatchObject({ autoSortNewFiles: false });
+    expect(await fs.readdir(paths.desktop)).toEqual([]);
+  }, 20_000);
+
+  it('refuses to touch the real Desktop', async () => {
+    await invoke('save-settings', { ...DEFAULT_SETTINGS, mode: 'real' });
+    await expect(invoke('demonstrate-new-file')).rejects.toThrow(/practice files/);
+    expect(await fs.readdir(paths.desktop)).toEqual([]);
+  });
+
+  it('does not mistake old files for new ones when skipped halfway', async () => {
+    const oldFile = path.join(paths.desktop, 'Tax Return.pdf');
+    await fs.writeFile(oldFile, 'old');
+    let skipping: Promise<unknown> | undefined;
+    onSwept = () => {
+      void invoke('cancel-sweep');
+      skipping = invoke('save-settings', {
+        ...DEFAULT_SETTINGS,
+        mode: 'real',
+        autoSortNewFiles: true
+      });
+    };
+
+    await invoke('demonstrate-new-file');
+    await skipping;
+    await new Promise((resolve) => setTimeout(resolve, 2700));
+    await fs.appendFile(oldFile, ', edited');
+    await new Promise((resolve) => setTimeout(resolve, 4500));
+
+    expect(await fs.readdir(paths.desktop)).toEqual(['Tax Return.pdf']);
+  }, 30_000);
+});

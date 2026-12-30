@@ -15,6 +15,7 @@ import {
 import { executeSweepActions } from '../core/executor';
 import { computeNeatIconLayout } from '../core/iconArranger';
 import {
+  addPracticeArrival,
   buildSandboxIconLayout,
   ensureSandboxDesktop,
   resetSandboxDesktop
@@ -70,6 +71,9 @@ export function registerIpcHandlers(windows: AppWindows): {
   let arrivalWaiter: { actionId: string; resolve: () => void } | null = null;
   let desktopWatcher: fsSync.FSWatcher | null = null;
   let knownFiles = new Set<string>();
+  /** The folder `knownFiles` describes. */
+  let watchedDir = '';
+  let watcherStarts = 0;
   let suppressWatcherUntil = 0;
   const pendingWatchTimers = new Map<string, NodeJS.Timeout>();
   const autoSortQueue: string[] = [];
@@ -236,8 +240,16 @@ export function registerIpcHandlers(windows: AppWindows): {
       return;
     }
 
+    await sortNewFiles(autoSortQueue.splice(0, autoSortQueue.length), currentSettings, signal);
+  };
+
+  /** Puts files that have just arrived into folders, and returns the ones it moved. */
+  const sortNewFiles = async (
+    batchPaths: string[],
+    currentSettings: SweepSettings,
+    signal: AbortSignal
+  ): Promise<SweepAction[]> => {
     const rootDir = await getActiveRootDir(currentSettings);
-    const batchPaths = autoSortQueue.splice(0, autoSortQueue.length);
     const reservedTargets = new Set<string>();
     const actions: SweepAction[] = [];
 
@@ -306,7 +318,7 @@ export function registerIpcHandlers(windows: AppWindows): {
       });
     }
 
-    if (actions.length === 0) return;
+    if (actions.length === 0) return [];
 
     const sweepPauseMs = getSweepPauseMs(currentSettings.animationSpeed);
     suppressWatcherUntil = Date.now() + 4000;
@@ -366,7 +378,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     // Update knownFiles so our own folder creation & file moves don't re-trigger
     try {
       const fresh = await fs.readdir(rootDir);
-      knownFiles = new Set(fresh.map((n) => n.toLowerCase()));
+      if (watchedDir === rootDir) knownFiles = new Set(fresh.map((n) => n.toLowerCase()));
     } catch {
       // ignore
     }
@@ -396,7 +408,31 @@ export function registerIpcHandlers(windows: AppWindows): {
         session
       });
     }
+    return actions.filter((a) => movedRecords.some((r) => r.actionId === a.id));
   };
+
+  /**
+   * Shows what automatic sorting looks like by saving a practice file and putting it away, whether
+   * or not the setting is on. Resolves to the folder it went into, or null if it was stopped.
+   */
+  const demonstrateNewFile = async (signal: AbortSignal): Promise<string | null> => {
+    const settings = await loadSettings();
+    if (settings.mode !== 'sandbox') throw new Error('This only works with the practice files.');
+
+    suppressWatcherUntil = Date.now() + 4000;
+    const filePath = await addPracticeArrival(await getActiveRootDir(settings), process.platform);
+    const fileName = path.basename(filePath);
+    knownFiles.add(fileName.toLowerCase());
+    await refreshSandboxIcons();
+    notifyPanelDesktopChanged({ reason: 'new-file', fileName, filePath });
+
+    await delay(1600); // Long enough to notice it before it goes
+    if (signal.aborted) return null;
+    const [moved] = await sortNewFiles([filePath], settings, signal);
+    return moved?.category ?? null;
+  };
+
+  ipcMain.handle('sweepie:demonstrate-new-file', () => desktopWork.run(demonstrateNewFile));
 
   const stopDesktopWatcher = () => {
     for (const timer of pendingWatchTimers.values()) {
@@ -415,15 +451,16 @@ export function registerIpcHandlers(windows: AppWindows): {
 
   const startDesktopWatcher = async () => {
     stopDesktopWatcher();
+    const start = ++watcherStarts;
     const settings = await loadSettings();
     const rootDir = await getActiveRootDir(settings);
+    const initial = await fs.readdir(rootDir).catch(() => [] as string[]);
 
-    try {
-      const initial = await fs.readdir(rootDir);
-      knownFiles = new Set(initial.map((n) => n.toLowerCase()));
-    } catch {
-      knownFiles = new Set();
-    }
+    // Switching desktops while a sweep ends starts this twice. Mixing up the two folders would make
+    // files that have always been on the Desktop look new, and automatic sorting would move them.
+    if (start !== watcherStarts) return;
+    watchedDir = rootDir;
+    knownFiles = new Set(initial.map((n) => n.toLowerCase()));
 
     try {
       desktopWatcher = fsSync.watch(rootDir, { persistent: false }, (_eventType, rawName) => {
@@ -455,6 +492,7 @@ export function registerIpcHandlers(windows: AppWindows): {
 
             // Wait until downloads / file copies finish writing bytes cleanly
             const stableStat = await waitUntilFileStable(fullPath);
+            if (watchedDir !== rootDir) return;
             if (!stableStat) {
               knownFiles.delete(key);
               return;
@@ -502,7 +540,7 @@ export function registerIpcHandlers(windows: AppWindows): {
               iconPos = await queryRealIconPos(fullPath);
             }
 
-            notifyPanelDesktopChanged({ reason: 'new-file', fileName });
+            notifyPanelDesktopChanged({ reason: 'new-file', fileName, filePath: fullPath });
             sendToOverlay({
               type: 'clutter-spotted',
               spottedFile: { fileName, filePath: fullPath, iconPos }
@@ -542,8 +580,25 @@ export function registerIpcHandlers(windows: AppWindows): {
     }
   });
 
+  /** Next to the main window, so the companion doesn't stand on what you're reading. */
+  const getSpotBesidePanel = (): { x: number; y: number } | undefined => {
+    const area = screen.getPrimaryDisplay().workArea;
+    const panel = windows.panel.getBounds();
+    const y = panel.y - area.y + Math.round(panel.height / 2) - 60;
+    const leftOfPanel = panel.x - area.x - 170;
+    if (leftOfPanel >= 80) return { x: leftOfPanel, y };
+    const rightOfPanel = panel.x - area.x + panel.width + 50;
+    return rightOfPanel <= area.width - 220 ? { x: rightOfPanel, y } : undefined;
+  };
+
   ipcMain.on('sweepie:summon-companion', () => {
-    sendToOverlay({ type: 'summon' });
+    sendToOverlay({ type: 'summon', summonPos: getSpotBesidePanel() });
+  });
+
+  ipcMain.on('sweepie:companion-petted', (_event, tickled: boolean) => {
+    if (!windows.panel.isDestroyed()) {
+      windows.panel.webContents.send('sweepie:companion-petted', tickled);
+    }
   });
 
   ipcMain.handle('sweepie:get-settings', async () => {

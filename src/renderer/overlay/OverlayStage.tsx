@@ -604,8 +604,9 @@ export const OverlayStage: React.FC = () => {
         clearDustBunny();
         lastActiveAtRef.current = performance.now();
         nextPatrolAtRef.current = performance.now() + 14_000;
-        const destX = Math.max(80, Math.min(window.innerWidth - 220, window.innerWidth * 0.45));
-        const destY = Math.max(80, Math.min(window.innerHeight - 200, window.innerHeight * 0.52));
+        const spot = cmd.summonPos ?? { x: window.innerWidth * 0.45, y: window.innerHeight * 0.52 };
+        const destX = Math.max(80, Math.min(window.innerWidth - 220, spot.x));
+        const destY = Math.max(80, Math.min(window.innerHeight - 200, spot.y));
         homePosRef.current = { x: destX, y: destY };
         setCharState('walk');
         showBubble(pickSpeechLine(manifestRef.current, 'walk'), 2400);
@@ -1429,7 +1430,10 @@ export const OverlayStage: React.FC = () => {
         now - petStreakRef.current.lastAt < 2200 ? petStreakRef.current.count + 1 : 1;
       petStreakRef.current = { count: streak, lastAt: now };
 
-      if (streak >= 3 && !isSweepingRef.current) {
+      const tickled = streak >= 3 && !isSweepingRef.current;
+      window.sweepie.notifyPetted(tickled);
+
+      if (tickled) {
         // 3 quick pets -> happy celebration hop & confetti!
         petStreakRef.current.count = 0;
         clearIdleTimers();

@@ -97,6 +97,15 @@ const MAC_NAMES: Record<string, string> = {
   'My Favorite App.lnk': 'My Favorite Site.webloc'
 };
 
+/** Saves the made-up file the welcome uses to show a new file arriving, and returns its path. */
+export async function addPracticeArrival(sandboxDir: string, platform: string): Promise<string> {
+  // Sorts last, so the practice icons already on screen don't shuffle along to make room
+  const name = platform === 'darwin' ? 'Vacation Plans.pdf' : 'Vacation_Plans.pdf';
+  const target = path.join(sandboxDir, name);
+  await fs.writeFile(target, '%PDF-1.4\nVacation plans, practice file\n', 'utf8');
+  return target;
+}
+
 export async function resetSandboxDesktop(
   sandboxDir = getSandboxDir(),
   nowMs = Date.now(),

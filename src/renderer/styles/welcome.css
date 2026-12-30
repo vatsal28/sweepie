@@ -62,6 +62,11 @@
   list-style: none;
 }
 
+.practice-files-single {
+  grid-template-columns: max-content;
+  justify-content: center;
+}
+
 .practice-files li {
   display: flex;
   align-items: center;
@@ -108,7 +113,6 @@ input[type='radio']:checked {
   box-shadow: none;
 }
 
-.choices .form-row,
-.access-row {
+.welcome .form-row {
   min-height: 52px;
 }

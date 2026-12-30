@@ -52,7 +52,10 @@ let desktopAllowed: boolean;
 let undone: string[];
 const progressListeners = new Set<(event: SweepProgressEvent) => void>();
 const desktopListeners = new Set<(event: DesktopChangeEvent) => void>();
+const petListeners = new Set<(tickled: boolean) => void>();
 let showView: (view: string) => void;
+let summoned: number;
+let demonstrate: () => Promise<string | null>;
 
 const listen =
   <T>(listeners: Set<T>) =>
@@ -74,6 +77,10 @@ async function open(platform: string, saved: Partial<SweepSettings> = {}): Promi
     listCustomCharacters: async () => [],
     getFileIcons: async () => ({}),
     dismissArrangePrompt: () => undefined,
+    summonCompanion: () => summoned++,
+    onCompanionPetted: listen(petListeners),
+    demonstrateNewFile: () => demonstrate(),
+    cancelSweep: async () => undefined,
     requestAccess: async (kind: string) => kind !== 'desktop' || desktopAllowed,
     executeSweep: async () => {
       emitProgress({ phase: 'starting', currentIndex: 0, total: 1 });
@@ -100,11 +107,27 @@ const title = () => host.querySelector('h1')!.textContent;
 const button = (label: string) =>
   [...host.querySelectorAll('button')].find((b) => b.textContent === label);
 const press = (label: string) => act(async () => button(label)!.click());
+const pet = (tickled: boolean) => act(async () => petListeners.forEach((l) => l(tickled)));
+
+/** Presses Continue on the companion and petting steps. */
+async function goToPractice(): Promise<void> {
+  await press('Continue');
+  await press('Continue');
+  expect(title()).toBe('Try it on some made-up files');
+}
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   desktopAllowed = true;
   undone = [];
+  summoned = 0;
+  demonstrate = async () => {
+    const filePath = '/practice/Vacation Plans.pdf';
+    desktopListeners.forEach((l) =>
+      l({ reason: 'new-file', fileName: 'Vacation Plans.pdf', filePath })
+    );
+    return 'Documents';
+  };
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
 });
@@ -118,8 +141,7 @@ describe('the welcome', () => {
   it('goes from a practice sweep and undo to the real Desktop, with nothing automatic', async () => {
     await open('darwin');
     expect(title()).toBe('Welcome to Sweepie');
-    await press('Continue');
-    expect(title()).toBe('Try it on some made-up files');
+    await goToPractice();
     await press('Sweep');
     expect(title()).toBe('1 file put away');
     expect(host.querySelector('.practice-files')!.textContent).toContain('Moved to Documents');
@@ -127,7 +149,10 @@ describe('the welcome', () => {
     expect(undone).toEqual(['s']);
     expect(title()).toBe('Back where it was');
     await press('Continue');
-    expect(settings.mode).toBe('sandbox');
+    await press('Save a File');
+    expect(host.querySelector('.practice-files')!.textContent).toContain('Moved to Documents');
+    expect(settings).toMatchObject({ mode: 'sandbox', autoSortNewFiles: false });
+    await press('Continue');
     await press('Allow…');
     await press('Continue');
     await press('Done');
@@ -137,8 +162,9 @@ describe('the welcome', () => {
 
   it('turns on automatic sorting only for someone who picks it', async () => {
     await open('win32');
-    await press('Continue');
+    await goToPractice();
     await press('Sweep');
+    await press('Continue');
     await press('Continue');
     expect(title()).toMatch(/^When should/); // Windows has no access step
     await act(async () => host.querySelectorAll<HTMLInputElement>('input[type=radio]')[1].click());
@@ -156,8 +182,9 @@ describe('the welcome', () => {
   it('does not go near the real Desktop when macOS access is refused', async () => {
     desktopAllowed = false;
     await open('darwin');
-    await press('Continue');
+    await goToPractice();
     await press('Sweep');
+    await press('Continue');
     await press('Continue');
     await press('Allow…');
     expect(host.textContent).toContain('Not allowed yet');
@@ -166,9 +193,32 @@ describe('the welcome', () => {
     expect(settings).toMatchObject({ onboardingDone: true, mode: 'sandbox' });
   });
 
+  it('calls the companion over and notices when it is petted', async () => {
+    await open('darwin');
+    expect(summoned).toBe(0);
+    await press('Continue');
+    expect(summoned).toBe(1);
+    expect(title()).toBe('Say hello to Mochi');
+    await pet(false);
+    expect(title()).toBe('Mochi likes that');
+    await pet(true);
+    expect(title()).toBe('Mochi is ticklish');
+  });
+
+  it('lets you try the new file again if it was stopped', async () => {
+    demonstrate = async () => null;
+    await open('darwin');
+    await goToPractice();
+    await press('Sweep');
+    await press('Continue');
+    await press('Save a File');
+    expect(host.querySelector('.practice-files')).toBeNull();
+    expect(button('Save a File')!.disabled).toBe(false);
+  });
+
   it('keeps up when Undo is pressed on the companion instead', async () => {
     await open('darwin');
-    await press('Continue');
+    await goToPractice();
     await press('Sweep');
     await act(async () => desktopListeners.forEach((l) => l({ reason: 'undo' })));
     expect(title()).toBe('Back where it was');
@@ -178,7 +228,7 @@ describe('the welcome', () => {
     await open('darwin', { onboardingDone: true, mode: 'real', autoSortNewFiles: true });
     expect(title()).toBe('Desktop');
     await act(async () => showView('welcome'));
-    await press('Continue');
+    await goToPractice();
     expect(settings.mode).toBe('sandbox');
     await press('Skip Setup');
     expect(settings).toMatchObject({ mode: 'real', autoSortNewFiles: true });

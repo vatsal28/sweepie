@@ -210,7 +210,7 @@ describe('desktop change messages', () => {
   });
 
   it('still announces a real new file, even one named like an internal event', async () => {
-    await act(async () => emitDesktopChange({ reason: 'new-file', fileName: 'undo' }));
+    await act(async () => emitDesktopChange({ reason: 'new-file', fileName: 'undo', filePath: '/desktop/undo' }));
     expect(message()).toBe('New file: undo');
   });
 });
