@@ -1,0 +1,209 @@
+.overlay-root,
+.magic-spell-layer,
+.particles-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Anything that floats over the desktop: bubbles, prompts and the button bar */
+
+.callout {
+  border-radius: 10px;
+  background: light-dark(rgb(246 246 246 / 0.97), rgb(44 44 44 / 0.97));
+  box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.2)),
+    0 6px 20px rgb(0 0 0 / 0.22);
+}
+
+.companion-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.callouts {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  translate: -50%;
+}
+
+.callouts-above {
+  bottom: 100%;
+  padding-bottom: 6px;
+}
+
+.callouts-below {
+  top: 100%;
+  padding-top: 2px;
+}
+
+.edge-left .callouts {
+  left: 0;
+  align-items: flex-start;
+  translate: none;
+}
+
+.edge-right .callouts {
+  right: 0;
+  left: auto;
+  align-items: flex-end;
+  translate: none;
+}
+
+.speech-bubble {
+  max-width: 260px;
+  padding: 6px 11px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  pointer-events: none;
+  animation: appear 0.15s ease-out;
+}
+
+.companion-bar {
+  display: flex;
+  padding: 3px;
+}
+
+.companion-bar button {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 7px;
+}
+
+.companion-bar button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.companion-bar button:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.companion-bar button:disabled {
+  opacity: 0.4;
+}
+
+.companion-prompt {
+  padding: 12px 14px;
+  text-align: center;
+}
+
+.companion-prompt strong {
+  font-weight: 600;
+}
+
+.companion-prompt div {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Files, drawn the way Finder draws them */
+
+.practice-area {
+  position: absolute;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgb(30 30 34 / 0.62);
+  color: #fff;
+  font-weight: 600;
+}
+
+.desktop-icon {
+  --icon-size: 56px;
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 90px;
+  transition: transform 0.25s;
+}
+
+.desktop-icon span:last-child {
+  display: -webkit-box;
+  max-width: 100%;
+  padding: 0 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: #fff;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.desktop-icon.is-target .file-icon {
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.desktop-icon.is-target span:last-child {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.floating-icon {
+  --icon-size: 48px;
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  filter: drop-shadow(0 10px 8px rgb(0 0 0 / 0.3));
+}
+
+.callouts-above > .file-icon {
+  --icon-size: 48px;
+
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.3));
+}
+
+.particle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  line-height: 1;
+}
+
+.particle-dust {
+  border-radius: 50%;
+}
+
+/* Dust bunny */
+
+.dust-bunny-entity {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: opacity 0.2s;
+}
+
+.dust-bunny-popping {
+  opacity: 0;
+}
+
+.dust-bunny-svg {
+  animation: sprite-hop 0.75s ease-in-out infinite;
+}

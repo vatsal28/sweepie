@@ -66,7 +66,7 @@ describe('trashAdvisor', () => {
       DEFAULT_SETTINGS,
       now
     );
-    expect(tempFile?.reason).toContain('Temporary');
+    expect(tempFile?.reason).toContain('Leftover');
 
     const emptyDirRes = await evaluateTrashSuggestion(
       {

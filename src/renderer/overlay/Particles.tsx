@@ -27,6 +27,9 @@ export const ParticlesLayer: React.FC<ParticlesProps> = ({ particles }) => {
         const scale =
           p.kind === 'dust' ? 0.65 + progress * 0.85 : 1 - progress * 0.25;
 
+        // Sparks are small squares, to match the pixel art
+        const size = p.kind === 'sparkle' ? p.size * 0.3 : p.size;
+
         return (
           <span
             key={p.id}
@@ -36,13 +39,14 @@ export const ParticlesLayer: React.FC<ParticlesProps> = ({ particles }) => {
               opacity,
               color: p.color,
               fontSize: `${p.size}px`,
-              width: p.kind === 'dust' || p.kind === 'confetti' ? `${p.size}px` : undefined,
-              height: p.kind === 'dust' ? `${p.size}px` : p.kind === 'confetti' ? `${p.size * 0.55}px` : undefined,
-              backgroundColor:
-                p.kind === 'dust' || p.kind === 'confetti' ? p.color : undefined
+              ...(p.kind !== 'heart' && {
+                width: size,
+                height: p.kind === 'confetti' ? size * 0.55 : size,
+                backgroundColor: p.color
+              })
             }}
           >
-            {p.kind === 'sparkle' ? '✦' : p.kind === 'heart' ? '♥' : null}
+            {p.kind === 'heart' && '♥'}
           </span>
         );
       })}

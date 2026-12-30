@@ -6,7 +6,9 @@ import type {
   DesktopChangeEvent,
   SweepAction,
   SweepPlan,
-  SweepSettings
+  SweepSettings,
+  UndoResult,
+  UndoSession
 } from '../src/core/types';
 import { DEFAULT_SETTINGS } from '../src/core/config';
 import { PanelApp } from '../src/renderer/panel/PanelApp';
@@ -51,16 +53,19 @@ const PLAN: SweepPlan = {
 let root: Root;
 let host: HTMLElement;
 let saved: SweepSettings[];
+let undoSession: () => Promise<UndoResult>;
+let executeSweep: () => Promise<UndoSession>;
 let emitDesktopChange: (event: DesktopChangeEvent) => void;
+let showView: (view: string) => void;
 
 const row = (fileName: string) =>
   [...host.querySelectorAll('.action-row')].find((r) => r.textContent?.includes(fileName))!;
 const isTicked = (fileName: string) => row(fileName).classList.contains('checked');
 const click = (el: Element) =>
   act(async () => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
-const metric = (label: string) =>
-  [...host.querySelectorAll('.metric')].find((m) => m.textContent?.includes(label))!
-    .querySelector('.metric-num')!.textContent;
+const summary = () => host.querySelector('.sweep-summary')!.textContent;
+const openView = (name: string) =>
+  click([...host.querySelectorAll('.sidebar nav button')].find((b) => b.textContent === name)!);
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -78,6 +83,13 @@ beforeEach(async () => {
     listCustomCharacters: async () => [],
     onSweepProgress: () => unsubscribe,
     onSettingsChanged: () => unsubscribe,
+    getFileIcons: async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, `icon:${p}`])),
+    onShowView: (listener: typeof showView) => {
+      showView = listener;
+      return unsubscribe;
+    },
+    undoSession: async () => undoSession(),
+    executeSweep: async () => executeSweep(),
     onDesktopChanged: (listener: typeof emitDesktopChange) => {
       emitDesktopChange = listener;
       return unsubscribe;
@@ -111,31 +123,102 @@ describe('Tidy list', () => {
     expect(clicks).toBe(2);
   });
 
-  it('shows reclaimable space for ticked Trash items and updates as you tick', async () => {
-    expect(metric('Reclaimable')).toBe('2.0 MB');
+  it('says what a sweep will do and keeps up as you check files', async () => {
+    expect(summary()).toBe('1 file into folders, 1 to the Trash (2.0 MB)');
     await click(row('Zoom.pkg').querySelector('.checkbox-btn')!);
-    expect(metric('Reclaimable')).toBe('42 MB');
+    expect(summary()).toBe('1 file into folders, 2 to the Trash (42 MB)');
+  });
+
+  it('checks and unchecks a whole group from its header', async () => {
+    const header = host.querySelector('.file-group-header')!;
+    await click(header);
+    expect(isTicked('Lease (1).pdf')).toBe(false);
+    expect(header.querySelector('.checkbox-btn')!.getAttribute('aria-checked')).toBe('false');
+    await click(header.querySelector('.checkbox-btn')!);
+    expect(isTicked('Lease (1).pdf')).toBe(true);
+  });
+
+  it('ignores a slow scan of the desktop you just switched away from', async () => {
+    let finishSlowScan!: (plan: SweepPlan) => void;
+    window.sweepie.scanDesktop = () => new Promise((resolve) => (finishSlowScan = resolve));
+    await click(host.querySelector('[aria-label="Look again"]')!);
+    window.sweepie.scanDesktop = async () => ({
+      ...PLAN,
+      isSandbox: true,
+      actions: [action('p', 'sort', 'Practice.pdf', MB, true)]
+    });
+    await click([...host.querySelectorAll('.segmented button')][1]);
+    await act(async () => finishSlowScan(PLAN));
+    expect(host.querySelectorAll('.action-row')).toHaveLength(1);
+    expect(row('Practice.pdf')).toBeTruthy();
+  });
+
+  it('shows the icon the system uses for each file', () => {
+    expect(row('Lease.pdf').querySelector('img')!.getAttribute('src')).toBe('icon:/d/Lease.pdf');
+  });
+
+  it('keeps a failed sweep on screen, without the wrapper Electron adds', async () => {
+    executeSweep = async () => {
+      throw new Error("Error invoking remote method 'sweepie:execute-sweep': Error: Disk is full.");
+    };
+    await click(host.querySelector('.sweep-bar .btn-default')!);
+    expect(host.querySelector('[role="alert"] p')!.textContent).toBe('Disk is full.');
   });
 });
 
-describe('desktop change toasts', () => {
-  const toast = () => host.querySelector('.toast-banner')?.textContent ?? null;
+describe('history', () => {
+  it('says which files an undo could not bring back', async () => {
+    window.sweepie.listHistory = async () => [
+      {
+        sessionId: 's',
+        rootDir: '/d',
+        isSandbox: false,
+        executedAt: '2026-12-01T10:00:00Z',
+        createdDirs: [],
+        records: [{ actionId: 'a', kind: 'sort', sourcePath: '/d/a', status: 'moved' }]
+      }
+    ];
+    undoSession = async () => ({
+      sessionId: 's',
+      restoredCount: 1,
+      restoredTrashCount: 0,
+      restoredIconPosCount: 0,
+      trashedNoteCount: 2,
+      errors: []
+    });
+    await openView('History');
+    await click(host.querySelector('.history-row .btn')!);
+    expect(host.querySelector('[role="alert"] p')!.textContent).toBe(
+      '2 files may still be in the Trash.'
+    );
+  });
+});
+
+describe('Settings… in the menu bar', () => {
+  it('opens the settings view', async () => {
+    await act(async () => showView('settings'));
+    expect(host.querySelector('h1')!.textContent).toBe('Settings');
+  });
+});
+
+describe('desktop change messages', () => {
+  const message = () => host.querySelector('[role="status"]')!.textContent;
 
   it('describes an auto-sort instead of announcing a file called "auto-sort"', async () => {
     await act(async () => emitDesktopChange({ reason: 'auto-sort', movedCount: 2 }));
-    expect(toast()).toBe('Auto-sorted 2 new files.');
+    expect(message()).toBe('2 new files put away');
   });
 
   it('still announces a real new file, even one named like an internal event', async () => {
     await act(async () => emitDesktopChange({ reason: 'new-file', fileName: 'undo' }));
-    expect(toast()).toContain('"undo"');
+    expect(message()).toBe('New file: undo');
   });
 });
 
 describe('number settings', () => {
   const field = () =>
     [...host.querySelectorAll('.number-row')]
-      .find((r) => r.textContent?.includes('Large untouched files'))!
+      .find((r) => r.textContent?.includes('larger than'))!
       .querySelector('input')!;
 
   /** Replaces the value the way select-all + typing does, one keystroke at a time. */
@@ -152,7 +235,7 @@ describe('number settings', () => {
   const leaveField = () => act(async () => field().blur());
 
   beforeEach(async () => {
-    await click([...host.querySelectorAll('.panel-tabs button')][3]);
+    await openView('Settings');
   });
 
   it('keeps the number you typed', async () => {
@@ -163,15 +246,15 @@ describe('number settings', () => {
   });
 
   it('survives clicking another setting straight after typing', async () => {
-    const sound = [...host.querySelectorAll('.toggle-row')]
-      .find((r) => r.textContent?.includes('Sound effects'))!
+    const folders = [...host.querySelectorAll('.switch-row')]
+      .find((r) => r.textContent?.includes('existing folders'))!
       .querySelector('input')!;
     await type('500');
     await act(async () => {
       field().blur();
-      sound.click();
+      folders.click();
     });
-    expect(saved.at(-1)).toMatchObject({ largeFileMb: 500, soundEnabled: false });
+    expect(saved.at(-1)).toMatchObject({ largeFileMb: 500, ignoreExistingFolders: false });
     expect(field().value).toBe('500');
   });
 

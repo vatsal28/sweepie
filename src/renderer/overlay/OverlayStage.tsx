@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Play,
-  Repeat,
-  RotateCcw,
-  Settings as SettingsIcon,
-  Square,
-  X
-} from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import type {
   CharacterManifest,
   CharacterState,
@@ -30,6 +23,9 @@ import {
   playMagicCast,
   playSweepPop
 } from '../utils/sound';
+import { FileIcon, useFileIcons } from '../fileIcons';
+import { countOf, countSweepable, describeSweep } from '../format';
+import { prefersReducedMotion } from '../systemLook';
 import { ParticlesLayer, type Particle } from './Particles';
 
 interface DustBunny {
@@ -59,20 +55,6 @@ interface ActiveMagicSpell {
   elapsed: number;
   duration: number;
   onComplete: () => void;
-}
-
-function getIconEmoji(fileName: string): string {
-  const lower = fileName.toLowerCase();
-  if (lower.endsWith('.pdf')) return '📄';
-  if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return '🖼️';
-  if (lower.endsWith('.exe') || lower.endsWith('.msi') || lower.endsWith('.dmg') || lower.endsWith('.pkg')) return '💿';
-  if (lower.endsWith('.zip') || lower.endsWith('.7z')) return '🗜️';
-  if (lower.endsWith('.md') || lower.endsWith('.txt')) return '📝';
-  if (lower.endsWith('.lnk') || lower.endsWith('.webloc') || lower.endsWith('.alias')) return '🔗';
-  if (lower.endsWith('.app')) return '🧩';
-  if (lower.endsWith('.crdownload') || lower.endsWith('.tmp')) return '⏳';
-  if (!lower.includes('.')) return '📁';
-  return '📦';
 }
 
 function getSpeedPxPerSec(speed: SweepSettings['animationSpeed']): number {
@@ -136,6 +118,12 @@ const PixelDustBunny: React.FC<{ bunny: DustBunny }> = ({ bunny }) => (
   </div>
 );
 
+const trashName = window.sweepie?.platform === 'win32' ? 'Recycle Bin' : 'Trash';
+
+/** Room left around the practice files, with extra at the top for the title. */
+const PRACTICE_PADDING = { x: 14, top: 38, bottom: 10 };
+const PRACTICE_ICON = { width: 90, height: 92 };
+
 export const OverlayStage: React.FC = () => {
   const [settings, setSettings] = useState<SweepSettings | null>(null);
   const [customChars, setCustomChars] = useState<CharacterManifest[]>([]);
@@ -144,7 +132,7 @@ export const OverlayStage: React.FC = () => {
   const [charActivity, setCharActivity] = useState<CharacterActivity>('normal');
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [magicSpell, setMagicSpell] = useState<ActiveMagicSpell | null>(null);
-  const [speech, setSpeech] = useState<string | null>('Hi! Hover me anytime~ ✨');
+  const [speech, setSpeech] = useState<string | null>('Hello. Point at me if you need me.');
   const [hovered, setHovered] = useState(false);
   const [showPillBar, setShowPillBar] = useState(false);
   const [showArrangePrompt, setShowArrangePrompt] = useState(false);
@@ -255,6 +243,13 @@ export const OverlayStage: React.FC = () => {
       kind: Particle['kind'],
       palette: string[]
     ) => {
+      if (prefersReducedMotion()) return;
+      // Sparks belong to the wand. Everyone else kicks up a little dust.
+      if (kind === 'sparkle' && manifestRef.current.id !== 'harry') {
+        kind = 'dust';
+        palette = ['#ffffff', '#ececec', '#d9d9d9'];
+        count = Math.ceil(count / 2);
+      }
       const created: Particle[] = [];
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
@@ -315,7 +310,7 @@ export const OverlayStage: React.FC = () => {
     lastActiveAtRef.current = performance.now();
     setBusyMode('scanning');
     setCharState('inspect');
-    showBubble('Scanning desktop... ✨', 3500);
+    showBubble('Having a look…', 3500);
     if (settingsRef.current?.soundEnabled) playBoop();
 
     try {
@@ -338,12 +333,12 @@ export const OverlayStage: React.FC = () => {
         setCharState('idle');
         if (trashIdeas.length > 0) {
           showBubble(
-            `Clean! (${trashIdeas.length} optional trash idea${trashIdeas.length === 1 ? '' : 's'} in ⚙️)`,
-            4200
+            `Nothing to sort. ${countOf(trashIdeas.length, 'file')} could go in the ${trashName}.`,
+            5000
           );
           pinDockBriefly(5000);
         } else {
-          showBubble('Already sparkling clean! ✨', 3000);
+          showBubble('Nothing to put away.', 3000);
         }
         return;
       }
@@ -356,19 +351,12 @@ export const OverlayStage: React.FC = () => {
         setBusyMode('none');
         setCharState('idle');
         setQuickScanPlan(plan);
-        const dupes = defaultSelected.filter((a) => a.kind === 'duplicate').length;
-        const sorts = defaultSelected.filter(
-          (a) => a.kind === 'sort' || a.kind === 'trash-suggestion'
-        ).length;
-        const bits: string[] = [];
-        if (sorts > 0) bits.push(`${sorts} to sort`);
-        if (dupes > 0) bits.push(`${dupes} dupe${dupes === 1 ? '' : 's'}`);
-        showBubble(`Found ${bits.join(' + ')}! ✨`, 8000);
+        setSpeech(null);
       }
     } catch {
       setBusyMode('none');
       setCharState('idle');
-      showBubble('Could not scan right now!', 2500);
+      showBubble('I couldn’t read your files.', 4000);
     }
   }, [busyMode, clearDustBunny, clearIdleTimers, pinDockBriefly, showBubble]);
 
@@ -381,7 +369,7 @@ export const OverlayStage: React.FC = () => {
     lastActiveAtRef.current = performance.now();
     setBusyMode('undoing');
     setCharState('inspect');
-    showBubble('Restoring last sweep... ↩️', 5000);
+    showBubble('Putting things back…', 5000);
     if (settingsRef.current?.soundEnabled) playBoop();
 
     try {
@@ -427,7 +415,7 @@ export const OverlayStage: React.FC = () => {
 
       setFacing(bx < posRef.current.x ? 'left' : 'right');
       setCharState('inspect');
-      showBubble('Aha! A dust bunny! 🐰✨', 2200);
+      showBubble('A dust bunny!', 2200);
       if (settingsRef.current?.soundEnabled) playBoop();
 
       bunnyTimerRef.current = window.setTimeout(() => {
@@ -475,7 +463,7 @@ export const OverlayStage: React.FC = () => {
                 if (!isSweepingRef.current) {
                   setCharActivity('normal');
                   setCharState('celebrate');
-                  showBubble(isHarry ? 'Mischief managed! ⚡✨' : 'Got it! Spotless~ ✨', 2000);
+                  showBubble(isHarry ? 'Mischief managed.' : 'Got it.', 2000);
                   idleTimerRef.current = window.setTimeout(() => {
                     if (isSweepingRef.current || dragRef.current.dragging) return;
                     // Stroll gently back to home spot
@@ -515,6 +503,7 @@ export const OverlayStage: React.FC = () => {
       window.sweepie.getSandboxIcons()
     ]).then(([s, custom, icons]) => {
       setSettings(s);
+      if (!s.showSpeechBubbles) setSpeech(null);
       setCharacterId(s.activeCharacterId);
       setCustomChars(custom);
       setSandboxIcons(icons);
@@ -523,7 +512,7 @@ export const OverlayStage: React.FC = () => {
       }
     });
 
-    const hideWelcome = window.setTimeout(() => setSpeech(null), 2400);
+    const hideWelcome = window.setTimeout(() => setSpeech(null), 4000);
     return () => {
       document.body.classList.remove('overlay-mode');
       window.clearTimeout(hideWelcome);
@@ -574,7 +563,7 @@ export const OverlayStage: React.FC = () => {
           clearDustBunny();
           targetRef.current = null;
           setCharState('sleep');
-          showBubble('Quiet nap mode~ zZz', 2200);
+          showBubble('Going quiet.', 2200);
         } else if (!cmd.settings.quietMode && charStateRef.current === 'sleep') {
           lastActiveAtRef.current = performance.now();
           setCharState('idle');
@@ -641,14 +630,14 @@ export const OverlayStage: React.FC = () => {
           : Math.max(120, window.innerHeight - 180);
 
         setCharState('walk');
-        showBubble(`Ooh, new "${fileName}"!`, 2600);
+        showBubble(`Something new: ${fileName}`, 2600);
         if (settingsRef.current?.soundEnabled) playBoop();
         targetRef.current = {
           x: destX,
           y: destY,
           onArrive: () => {
             setCharState('inspect');
-            showBubble(`New file "${fileName}" — want me to tidy it? ✨`, 5200);
+            showBubble(`Shall I put away ${fileName}?`, 5200);
             spawnBurst(destX + 56, destY + 46, 8, 'sparkle', ['#fbbf24', '#f472b6', '#38bdf8']);
             pinDockBriefly(6000);
             idleTimerRef.current = window.setTimeout(() => {
@@ -687,15 +676,15 @@ export const OverlayStage: React.FC = () => {
 
         const line = isHarry
           ? action.kind === 'duplicate'
-            ? `Evanesco duplicate "${action.fileName}"! ⚡`
+            ? `Evanesco, ${action.fileName}.`
             : action.kind === 'sort'
-              ? `Nimbus express to ${action.category ?? 'folder'}! 🧹✨`
-              : `Scourgify "${action.fileName}"~ ⚡`
+              ? `Off to ${action.category ?? 'a folder'}.`
+              : `Scourgify, ${action.fileName}.`
           : action.kind === 'duplicate'
-            ? `Ooh, duplicate "${action.fileName}"!`
+            ? `Extra copy: ${action.fileName}`
             : action.kind === 'sort'
-              ? `Filing into ${action.category ?? 'folder'} ✨`
-              : `Tidying ${action.fileName}~`;
+              ? `Into ${action.category ?? 'a folder'}`
+              : `Putting away ${action.fileName}`;
         showBubble(line, 4000);
 
         targetRef.current = {
@@ -815,10 +804,10 @@ export const OverlayStage: React.FC = () => {
             setCarriedLabel(null);
 
             const spellLines = [
-              `Wingardium Leviosa! ✨`,
-              `Locomotor "${step.fileName}"! 🪄`,
-              `Swish & flick "${step.fileName}"~ ⚡`,
-              `Accio neat column! 🪄`
+              'Wingardium Leviosa.',
+              `Locomotor, ${step.fileName}.`,
+              'Swish and flick.',
+              `Into line, ${step.fileName}.`
             ];
             showBubble(spellLines[Math.floor(Math.random() * spellLines.length)], 3200);
             if (settingsRef.current?.soundEnabled) playMagicCast();
@@ -903,7 +892,7 @@ export const OverlayStage: React.FC = () => {
         setActiveTargetPath(step.filePath);
         setCarriedLabel(null);
         setCharState('walk');
-        showBubble(`Moving "${step.fileName}"~ ✨`, 3600);
+        showBubble(`Moving ${step.fileName}`, 3600);
 
         // Leg 1: Walk briskly to icon's current spot and pick it up
         targetRef.current = {
@@ -951,8 +940,8 @@ export const OverlayStage: React.FC = () => {
         showBubble(
           cmd.summaryText ||
             (manifestRef.current.id === 'harry'
-              ? 'Mischief managed! Every folder aligned! ⚡✨'
-              : 'All lined up nice & neat! ✨'),
+              ? 'Mischief managed. All in line.'
+              : 'All lined up.'),
           3800
         );
         if (settingsRef.current?.soundEnabled) playCelebrateChime();
@@ -982,11 +971,11 @@ export const OverlayStage: React.FC = () => {
         if (cmd.success === false) {
           // Something is still missing, so keep the message up instead of celebrating
           setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
-          showBubble(cmd.summaryText || 'Some files could not be restored', 9000);
+          showBubble(cmd.summaryText || 'Some files couldn’t be put back.', 9000);
           return;
         }
         setCharState('celebrate');
-        showBubble(cmd.summaryText || 'Full Undo complete! ✨', 4200);
+        showBubble(cmd.summaryText || 'Everything’s back where it was.', 4200);
         if (settingsRef.current?.soundEnabled) playCelebrateChime();
         spawnBurst(posRef.current.x + 58, posRef.current.y + 44, 16, 'sparkle', [
           '#38bdf8',
@@ -1012,7 +1001,7 @@ export const OverlayStage: React.FC = () => {
         lastActiveAtRef.current = performance.now();
         setCharState(settingsRef.current?.quietMode ? 'sleep' : 'idle');
         if (cmd.summaryText) showBubble(cmd.summaryText, 8000);
-        else showBubble('Paused! Taking a breather~', 2200);
+        else showBubble('Stopped.', 2200);
       }
     });
 
@@ -1054,6 +1043,8 @@ export const OverlayStage: React.FC = () => {
       if (charStateRef.current === 'sleep') return;
 
       // Mini Dust-Bunny Hunt
+      if (prefersReducedMotion()) return;
+
       if (s.dustBunnyHunt && now >= nextBunnyAtRef.current) {
         triggerDustBunnyHunt(false);
         return;
@@ -1443,7 +1434,7 @@ export const OverlayStage: React.FC = () => {
           '#a78bfa',
           '#fb923c'
         ]);
-        showBubble('Hehe, that tickles! 💕✨', 2600);
+        showBubble('That tickles!', 2600);
         idleTimerRef.current = window.setTimeout(() => {
           if (!isSweepingRef.current) setCharState('idle');
         }, 2000);
@@ -1469,21 +1460,137 @@ export const OverlayStage: React.FC = () => {
         ? 'edge-right'
         : '';
 
+  const iconFor = useFileIcons(
+    [
+      ...sandboxIcons.map((icon) => icon.filePath),
+      ...(magicSpell || carriedLabel) && activeTargetPath ? [activeTargetPath] : []
+    ],
+    'desktop'
+  );
+  const activeIcon = activeTargetPath ? iconFor(activeTargetPath) : undefined;
+
+  const practiceArea = sandboxIcons.length > 0 && {
+    left: Math.min(...sandboxIcons.map((icon) => icon.x)) - PRACTICE_PADDING.x,
+    top: Math.min(...sandboxIcons.map((icon) => icon.y)) - PRACTICE_PADDING.top,
+    right:
+      Math.max(...sandboxIcons.map((icon) => icon.x)) + PRACTICE_ICON.width + PRACTICE_PADDING.x,
+    bottom:
+      Math.max(...sandboxIcons.map((icon) => icon.y)) +
+      PRACTICE_ICON.height +
+      PRACTICE_PADDING.bottom
+  };
+
+  const startQuickSweep = (plan: SweepPlan) => {
+    setQuickScanPlan(null);
+    setBusyMode('sweeping');
+    void window.sweepie.executeSweep(plan.actions).catch(() => undefined);
+  };
+
+  const startLiningUp = () => {
+    const isHarry = activeManifest.id === 'harry';
+    setArrangingIcons(true);
+    setCharActivity(isHarry ? 'cast' : 'normal');
+    setCharState('sweep');
+    if (settingsRef.current?.soundEnabled) {
+      if (isHarry) playMagicCast();
+      else playSweepPop();
+    }
+    void window.sweepie.arrangeDesktopIcons();
+  };
+
+  const bubble = speech && !carriedLabel && <div className="callout speech-bubble">{speech}</div>;
+
+  const renderControls = () => {
+    if (busyMode === 'sweeping') {
+      return (
+        hovered && (
+          <div className="callout companion-bar">
+            <button type="button" onClick={() => void window.sweepie.cancelSweep()}>
+              Stop
+            </button>
+          </div>
+        )
+      );
+    }
+    if (arrangingIcons) return null;
+    if (quickScanPlan && settings) {
+      return (
+        <QuickSweepPrompt
+          plan={quickScanPlan}
+          settings={settings}
+          onSweep={() => startQuickSweep(quickScanPlan)}
+          onReview={() => {
+            setQuickScanPlan(null);
+            window.sweepie.openPanel();
+          }}
+          onCancel={() => setQuickScanPlan(null)}
+        />
+      );
+    }
+    if (showArrangePrompt) {
+      return (
+        <div className="callout companion-prompt">
+          <p>Line up the icons that are left?</p>
+          <div>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setShowArrangePrompt(false);
+                window.sweepie.dismissArrangePrompt();
+              }}
+            >
+              Not Now
+            </button>
+            <button type="button" className="btn btn-default" onClick={startLiningUp}>
+              Line Up
+            </button>
+          </div>
+        </div>
+      );
+    }
+    if (!showPillBar) return null;
+    return (
+      <div className="callout companion-bar">
+        <button
+          type="button"
+          disabled={busyMode !== 'none'}
+          onClick={() => void handleQuickSweepClick()}
+        >
+          Sweep
+        </button>
+        <button
+          type="button"
+          disabled={busyMode !== 'none'}
+          onClick={() => void handleQuickUndoClick()}
+        >
+          Undo
+        </button>
+        <button type="button" aria-label="More" onClick={() => window.sweepie.showCompanionMenu()}>
+          <Ellipsis size={15} />
+        </button>
+      </div>
+    );
+  };
+
+  const controlsAbove = nearBottom && !nearTop;
+
   return (
     <div className="overlay-root">
-      {/* Sandbox Mock Desktop Icons (only shown in Sandbox Mode) */}
-      {sandboxIcons.length > 0 && (
-        <div className="sandbox-icons-layer" aria-label="Mock Sandbox Desktop Icons">
-          <button
-            type="button"
-            className="sandbox-banner-pill"
-            onMouseEnter={() => window.sweepie.setOverlayIgnoreMouse(false)}
-            onMouseLeave={() => window.sweepie.setOverlayIgnoreMouse(true)}
-            onClick={() => window.sweepie.openPanel()}
-            title="Open Sweepie"
+      {/* Practice files sit on their own sheet so they can't be mistaken for real ones */}
+      {practiceArea && (
+        <>
+          <div
+            className="practice-area"
+            style={{
+              left: practiceArea.left,
+              top: practiceArea.top,
+              width: practiceArea.right - practiceArea.left,
+              height: practiceArea.bottom - practiceArea.top
+            }}
           >
-            Practice Desktop — Open Sweepie
-          </button>
+            Practice files
+          </div>
           {sandboxIcons.map((icon) => {
             const isTarget =
               activeTargetPath !== null &&
@@ -1491,113 +1598,61 @@ export const OverlayStage: React.FC = () => {
             return (
               <div
                 key={icon.filePath}
-                className={`mock-desktop-icon ${isTarget ? 'mock-icon-active' : ''}`}
-                style={{
-                  transform: `translate3d(${icon.x}px, ${icon.y}px, 0)`
-                }}
+                className={`desktop-icon ${isTarget ? 'is-target' : ''}`}
+                style={{ transform: `translate3d(${icon.x}px, ${icon.y}px, 0)` }}
               >
-                <div className="mock-icon-glyph">{getIconEmoji(icon.fileName)}</div>
-                <div className="mock-icon-label">{icon.fileName}</div>
+                <FileIcon src={iconFor(icon.filePath)} />
+                <span>{icon.fileName}</span>
               </div>
             );
           })}
-        </div>
-      )}
-
-      {/* Drifting Mini Pixel Dust Bunny */}
-      {dustBunny && <PixelDustBunny bunny={dustBunny} />}
-
-      {/* Live Wand Spark Projectile & Levitating Folder Orb (Harry Potter Arrange Mode) */}
-      {magicSpell && (
-        <>
-          <svg className="magic-spell-layer" aria-hidden="true">
-            {magicSpell.phase === 'spark' ? (
-              <g>
-                {/* Twinkling comet trail of tiny shrinking star sparks behind the projectile */}
-                {magicSpell.sparkTrail.slice(1).map((pt, idx) => {
-                  const r = Math.max(2, 6 - idx * 1.1);
-                  const opacity = Math.max(0.2, 0.85 - idx * 0.18);
-                  return (
-                    <circle
-                      key={idx}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={r}
-                      fill={idx % 2 === 0 ? '#fde047' : '#38bdf8'}
-                      opacity={opacity}
-                    />
-                  );
-                })}
-                {/* Bright 4-point glowing star spark shooting from Harry's wand */}
-                <g transform={`translate(${magicSpell.sparkX}, ${magicSpell.sparkY})`}>
-                  <circle r="13" fill="#fde047" opacity="0.32" />
-                  <circle r="7.5" fill="#38bdf8" opacity="0.5" />
-                  <path
-                    d="M0 -13 L3 -3 L13 0 L3 3 L0 13 L-3 3 L-13 0 L-3 -3 Z"
-                    fill="#ffffff"
-                    stroke="#fde047"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                  <circle r="3" fill="#ffffff" />
-                </g>
-              </g>
-            ) : (
-              /* Shimmering Wingardium Leviosa halo around the floating folder */
-              <g transform={`translate(${magicSpell.orbX}, ${magicSpell.orbY})`}>
-                <circle
-                  r="28"
-                  fill="none"
-                  stroke="#fde047"
-                  strokeWidth="2.4"
-                  strokeDasharray="6 6"
-                  opacity="0.88"
-                />
-                <circle r="20" fill="#38bdf8" opacity="0.18" />
-              </g>
-            )}
-          </svg>
-          {magicSpell.phase === 'levitate' && (
-            <div
-              className="magic-levitated-orb"
-              style={{
-                transform: `translate3d(${Math.round(magicSpell.orbX - 42)}px, ${Math.round(magicSpell.orbY - 22)}px, 0)`
-              }}
-            >
-              <span>
-                {getIconEmoji(magicSpell.fileName)} {magicSpell.fileName}
-              </span>
-            </div>
-          )}
         </>
       )}
 
-      {/* Particle FX */}
+      {dustBunny && <PixelDustBunny bunny={dustBunny} />}
+
+      {/* Harry's spark, then the icon floating to its place */}
+      {magicSpell?.phase === 'spark' && (
+        <svg className="magic-spell-layer" aria-hidden="true">
+          {magicSpell.sparkTrail.slice(1).map((point, index) => (
+            <circle
+              key={index}
+              cx={point.x}
+              cy={point.y}
+              r={Math.max(2, 6 - index * 1.1)}
+              fill="#fde047"
+              opacity={Math.max(0.2, 0.85 - index * 0.18)}
+            />
+          ))}
+          <circle cx={magicSpell.sparkX} cy={magicSpell.sparkY} r="7" fill="#fff" />
+        </svg>
+      )}
+      {magicSpell?.phase === 'levitate' && (
+        <div
+          className="floating-icon"
+          style={{
+            transform: `translate3d(${Math.round(magicSpell.orbX - 24)}px, ${Math.round(magicSpell.orbY - 24)}px, 0)`
+          }}
+        >
+          <FileIcon src={activeIcon} />
+        </div>
+      )}
+
       <ParticlesLayer particles={particles} />
 
-      {/* Interactive Companion Entity */}
       <div
-        className={`companion-anchor ${nearTop ? 'near-top' : ''} ${nearBottom ? 'near-bottom' : ''} ${edgeAlignClass}`}
+        className={`companion-anchor ${edgeAlignClass}`}
         style={{
           transform: `translate3d(${Math.round(renderPos.x)}px, ${Math.round(renderPos.y)}px, 0)`
         }}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
-        {carriedLabel ? (
-          <div className="carried-badge" style={{ borderColor: activeManifest.accentColor }}>
-            {getIconEmoji(carriedLabel)} {carriedLabel}
-          </div>
-        ) : (
-          speech && (
-            <div
-              className="speech-bubble"
-              style={{ borderColor: activeManifest.accentColor }}
-            >
-              {speech}
-            </div>
-          )
-        )}
+        <div className="callouts callouts-above">
+          {carriedLabel && <FileIcon src={activeIcon} />}
+          {!nearTop && bubble}
+          {controlsAbove && renderControls()}
+        </div>
 
         <div
           className="companion-hitbox"
@@ -1607,164 +1662,58 @@ export const OverlayStage: React.FC = () => {
           onDoubleClick={() => window.sweepie.openPanel()}
           onContextMenu={(e) => {
             e.preventDefault();
-            window.sweepie.openPanel();
+            window.sweepie.showCompanionMenu();
           }}
-          title="Hover for actions • Click to pet • Double/Right-click for Dashboard • Drag to move"
         >
           <CharacterAvatar
             manifest={activeManifest}
             state={charState}
             facing={facing}
             size={avatarSize}
-            isHovered={hovered}
             activity={activeManifest.id === 'harry' ? charActivity : 'normal'}
           />
         </div>
 
-        {/* Immersive UI Slot: completely hidden while working unless you hover directly */}
-        <div className="companion-dock-slot">
-          {busyMode === 'sweeping' ? (
-            hovered && (
-              <div className="companion-hover-dock">
-                <button
-                  type="button"
-                  className="mini-dock-btn danger"
-                  onClick={() => void window.sweepie.cancelSweep()}
-                >
-                  <Square size={11} /> Stop
-                </button>
-              </div>
-            )
-          ) : arrangingIcons ? null : quickScanPlan ? (
-            <div className="arrange-prompt-card">
-              <div className="arrange-prompt-text">
-                Sweep{' '}
-                {
-                  quickScanPlan.actions.filter(
-                    (a) =>
-                      a.selected ||
-                      ((settings?.sortUncheckedTrashSuggestions ?? true) &&
-                        a.kind === 'trash-suggestion' &&
-                        !a.isDirectory &&
-                        Boolean(a.targetPath))
-                  ).length
-                }{' '}
-                item(s)?
-              </div>
-              <div className="arrange-prompt-actions">
-                <button
-                  type="button"
-                  className="arrange-yes-btn"
-                  onClick={() => {
-                    const planToRun = quickScanPlan;
-                    setQuickScanPlan(null);
-                    setBusyMode('sweeping');
-                    void window.sweepie.executeSweep(planToRun.actions).catch(() => undefined);
-                  }}
-                >
-                  Sweep
-                </button>
-                <button
-                  type="button"
-                  className="arrange-no-btn"
-                  onClick={() => {
-                    setQuickScanPlan(null);
-                    window.sweepie.openPanel();
-                  }}
-                >
-                  Review
-                </button>
-                <button
-                  type="button"
-                  className="arrange-no-btn icon-only"
-                  onClick={() => setQuickScanPlan(null)}
-                  title="Dismiss"
-                  aria-label="Dismiss"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            </div>
-          ) : showArrangePrompt ? (
-            <div className="arrange-prompt-card">
-              <div className="arrange-prompt-text">Arrange icons into columns?</div>
-              <div className="arrange-prompt-actions">
-                <button
-                  type="button"
-                  className="arrange-yes-btn"
-                  disabled={arrangingIcons}
-                  onClick={() => {
-                    const isHarry = activeManifest.id === 'harry';
-                    setArrangingIcons(true);
-                    setCharActivity(isHarry ? 'cast' : 'normal');
-                    setCharState('sweep');
-                    if (settingsRef.current?.soundEnabled) {
-                      if (isHarry) playMagicCast();
-                      else playSweepPop();
-                    }
-                    void window.sweepie.arrangeDesktopIcons();
-                  }}
-                >
-                  Arrange
-                </button>
-                <button
-                  type="button"
-                  className="arrange-no-btn"
-                  disabled={arrangingIcons}
-                  onClick={() => {
-                    setShowArrangePrompt(false);
-                    window.sweepie.dismissArrangePrompt();
-                  }}
-                >
-                  Skip
-                </button>
-              </div>
-            </div>
-          ) : (
-            showPillBar && (
-              <div className="companion-pill-bar">
-                <button
-                  type="button"
-                  className="pill-action primary"
-                  disabled={busyMode !== 'none'}
-                  onClick={() => void handleQuickSweepClick()}
-                  title="Scan and sweep desktop"
-                >
-                  <Play size={11} /> {busyMode === 'scanning' ? 'Scanning' : 'Sweep'}
-                </button>
-                <button
-                  type="button"
-                  className="pill-action"
-                  disabled={busyMode !== 'none'}
-                  onClick={() => void handleQuickUndoClick()}
-                  title="Undo last sweep"
-                >
-                  <RotateCcw size={12} /> {busyMode === 'undoing' ? 'Undoing' : 'Undo'}
-                </button>
-                <button
-                  type="button"
-                  className="pill-action icon-only"
-                  disabled={busyMode !== 'none'}
-                  onClick={() => void window.sweepie.cycleCharacter()}
-                  title="Switch companion"
-                  aria-label="Switch companion"
-                >
-                  <Repeat size={12} />
-                </button>
-                <button
-                  type="button"
-                  className="pill-action icon-only"
-                  onClick={() => window.sweepie.openPanel()}
-                  title="Open Sweepie"
-                  aria-label="Open Sweepie"
-                >
-                  <SettingsIcon size={12} />
-                </button>
-              </div>
-            )
-          )}
+        <div className="callouts callouts-below">
+          {!controlsAbove && renderControls()}
+          {nearTop && bubble}
         </div>
       </div>
     </div>
   );
 };
+
+interface QuickSweepPromptProps {
+  plan: SweepPlan;
+  settings: SweepSettings;
+  onSweep: () => void;
+  onReview: () => void;
+  onCancel: () => void;
+}
+
+const QuickSweepPrompt: React.FC<QuickSweepPromptProps> = ({
+  plan,
+  settings,
+  onSweep,
+  onReview,
+  onCancel
+}) => (
+  <div className="callout companion-prompt">
+    <p>
+      <strong>Put away {countOf(countSweepable(plan, settings), 'file')}?</strong>
+      <br />
+      {describeSweep(plan, settings, trashName)}
+    </p>
+    <div>
+      <button type="button" className="btn" onClick={onCancel}>
+        Not Now
+      </button>
+      <button type="button" className="btn" onClick={onReview}>
+        Review…
+      </button>
+      <button type="button" className="btn btn-default" onClick={onSweep}>
+        Sweep
+      </button>
+    </div>
+  </div>
+);

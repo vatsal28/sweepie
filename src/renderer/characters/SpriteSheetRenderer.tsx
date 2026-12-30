@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { CharacterManifest, CharacterState } from '../../core/types';
+import { prefersReducedMotion } from '../systemLook';
 import type { CharacterActivity } from './types';
 
 interface SpriteSheetRendererProps {
@@ -8,6 +9,7 @@ interface SpriteSheetRendererProps {
   facing: 'left' | 'right';
   size?: number;
   activity?: CharacterActivity;
+  playing?: boolean;
 }
 
 /**
@@ -19,7 +21,8 @@ export const SpriteSheetRenderer: React.FC<SpriteSheetRendererProps> = ({
   state,
   facing,
   size,
-  activity = 'normal'
+  activity = 'normal',
+  playing = true
 }) => {
   const sheet =
     activity === 'cast'
@@ -38,20 +41,20 @@ export const SpriteSheetRenderer: React.FC<SpriteSheetRendererProps> = ({
 
   useEffect(() => {
     setFrame(0);
-    if (frames <= 1) return;
+    if (frames <= 1 || !playing || prefersReducedMotion()) return;
     const interval = window.setInterval(() => {
       setFrame((prev) => (prev + 1) % frames);
     }, Math.round(1000 / fps));
     return () => window.clearInterval(interval);
-  }, [frames, fps, state, activity, manifest.id]);
+  }, [frames, fps, state, activity, playing, manifest.id]);
 
   if (!sheet?.url) {
     return (
       <div
         className="custom-sprite-fallback"
-        style={{ width: displayW, height: displayH, borderColor: manifest.accentColor }}
+        style={{ width: displayW, height: displayH }}
       >
-        <span>{manifest.name}</span>
+        {manifest.name}
       </div>
     );
   }
@@ -64,7 +67,7 @@ export const SpriteSheetRenderer: React.FC<SpriteSheetRendererProps> = ({
     >
       <div className="sprite-ground-shadow" />
       <div
-        className={`custom-sprite-box ${manifest.pixelated ? 'sprite-pixelated' : ''}`}
+        className="custom-sprite-box"
         style={{
           width: displayW,
           height: displayH,

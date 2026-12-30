@@ -43,7 +43,7 @@ export async function evaluateTrashSuggestion(
     try {
       const children = await fs.readdir(entry.fullPath);
       if (children.length === 0) {
-        return { reason: 'Empty folder with no files inside' };
+        return { reason: 'Empty folder' };
       }
     } catch {
       return null;
@@ -53,18 +53,18 @@ export async function evaluateTrashSuggestion(
 
   // Empty 0-byte files
   if (entry.sizeBytes === 0) {
-    return { reason: 'Empty file (0 bytes)' };
+    return { reason: 'Empty file' };
   }
 
   // Temp / partial download leftovers
   if (TEMP_EXTENSIONS.has(ext) || lower.startsWith('~$')) {
-    return { reason: `Temporary or leftover file (${ext || '~$'})` };
+    return { reason: `Leftover ${ext || 'temporary'} file` };
   }
 
   // Old installers
   if (INSTALLER_EXTENSIONS.has(ext) && ageDays >= settings.installerAgeDays) {
     return {
-      reason: `Old installer (${ageDays} days since modified)`
+      reason: `Old installer, ${ageDays} days`
     };
   }
 
@@ -75,7 +75,7 @@ export async function evaluateTrashSuggestion(
     ageDays >= settings.screenshotAgeDays
   ) {
     return {
-      reason: `Old screenshot (${ageDays} days old)`
+      reason: `Old screenshot, ${ageDays} days`
     };
   }
 
@@ -83,7 +83,7 @@ export async function evaluateTrashSuggestion(
   const sizeMb = entry.sizeBytes / (1024 * 1024);
   if (sizeMb >= settings.largeFileMb && ageDays >= settings.largeFileAgeDays) {
     return {
-      reason: `Large untouched file (${Math.round(sizeMb)} MB, ${ageDays} days old)`
+      reason: `Large, unchanged for ${ageDays} days`
     };
   }
 

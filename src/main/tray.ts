@@ -1,32 +1,54 @@
-import { Menu, Tray, nativeImage } from 'electron';
+import { nativeImage, Tray, type Menu } from 'electron';
 
 /**
- * Generates a crisp 32x32 cute kawaii Mochi tray icon directly from RGBA pixels
- * so Sweepie has zero broken icon paths in dev or packaged builds.
+ * Mochi's silhouette as a macOS template image: black plus alpha only, so the menu bar can tint it
+ * for light, dark and highlighted states like every other icon there.
  */
-function buildKawaiiTrayIcon(): Electron.NativeImage {
+function buildTemplateTrayIcon(): Electron.NativeImage {
+  const size = 36; // 18pt at 2x
+  const samples = 4;
+  const buf = Buffer.alloc(size * size * 4);
+
+  const isInk = (x: number, y: number): boolean => {
+    const inDome = y <= 23 && ((x - 18) / 14.5) ** 2 + ((y - 23) / 16.5) ** 2 <= 1;
+    const inBumper = y >= 25.5 && y <= 30 && Math.abs(x - 18) <= 15.5 - Math.max(0, y - 28.5);
+    const inEye = Math.abs(Math.abs(x - 18) - 5.5) <= 1.6 && y >= 14.5 && y <= 19.5;
+    return (inDome && !inEye) || inBumper;
+  };
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let hits = 0;
+      for (let sy = 0; sy < samples; sy++) {
+        for (let sx = 0; sx < samples; sx++) {
+          if (isInk(x + (sx + 0.5) / samples, y + (sy + 0.5) / samples)) hits++;
+        }
+      }
+      buf[(y * size + x) * 4 + 3] = Math.round((hits / samples ** 2) * 255);
+    }
+  }
+
+  const icon = nativeImage.createFromBuffer(buf, { width: size, height: size, scaleFactor: 2 });
+  icon.setTemplateImage(true);
+  return icon;
+}
+
+/** Full-colour Mochi for the Windows notification area. */
+function buildColorTrayIcon(): Electron.NativeImage {
   const size = 32;
   const buf = Buffer.alloc(size * size * 4);
   const cx = 15.5;
   const cy = 16;
 
-  const isMac = process.platform === 'darwin';
 
   const setPx = (x: number, y: number, r: number, g: number, b: number, a: number) => {
     if (x < 0 || y < 0 || x >= size || y >= size) return;
     const idx = (y * size + x) * 4;
-    // Electron nativeImage.createFromBuffer uses RGBA on macOS and BGRA on Windows
-    if (isMac) {
-      buf[idx] = r;
-      buf[idx + 1] = g;
-      buf[idx + 2] = b;
-      buf[idx + 3] = a;
-    } else {
-      buf[idx] = b;
-      buf[idx + 1] = g;
-      buf[idx + 2] = r;
-      buf[idx + 3] = a;
-    }
+    // createFromBuffer reads BGRA on Windows
+    buf[idx] = b;
+    buf[idx + 1] = g;
+    buf[idx + 2] = r;
+    buf[idx + 3] = a;
   };
 
   for (let y = 0; y < size; y++) {
@@ -59,85 +81,20 @@ function buildKawaiiTrayIcon(): Electron.NativeImage {
         setPx(x, y, 255, 166, 193, 255);
       }
 
-      // Tiny sparkle on top-right
-      if ((x === 25 && y >= 3 && y <= 7) || (y === 5 && x >= 23 && x <= 27)) {
-        setPx(x, y, 251, 191, 36, 255);
-      }
     }
   }
 
-  return nativeImage.createFromBuffer(
-    buf,
-    isMac ? { width: size, height: size, scaleFactor: 2 } : { width: size, height: size }
-  );
+  return nativeImage.createFromBuffer(buf, { width: size, height: size });
 }
 
-export interface TrayCallbacks {
-  onQuickSweep: () => void;
-  onUndoLastSweep: () => void;
-  onOpenPanel: () => void;
-  onSummon: () => void;
-  onSpawnDustBunny: () => void;
-  onToggleQuietMode: () => void;
-  onSwitchCharacter: (id: string) => void;
-  onResetSandbox: () => void;
-  onQuit: () => void;
-}
-
-export function createAppTray(callbacks: TrayCallbacks): Tray {
-  const tray = new Tray(buildKawaiiTrayIcon());
+export function createAppTray(buildMenu: () => Promise<Menu>, openPanel: () => void): Tray {
+  const isMac = process.platform === 'darwin';
+  const tray = new Tray(isMac ? buildTemplateTrayIcon() : buildColorTrayIcon());
   tray.setToolTip('Sweepie');
 
-  const menu = Menu.buildFromTemplate([
-    { label: 'Quick Sweep Desktop', click: callbacks.onQuickSweep },
-    { label: 'Undo Last Sweep', click: callbacks.onUndoLastSweep },
-    { type: 'separator' },
-    { label: 'Open Dashboard', click: callbacks.onOpenPanel },
-    { label: 'Summon Companion', click: callbacks.onSummon },
-    { label: 'Spawn Dust Bunny', click: callbacks.onSpawnDustBunny },
-    { label: 'Toggle Quiet Mode', click: callbacks.onToggleQuietMode },
-    { type: 'separator' },
-    {
-      label: 'Switch Companion',
-      submenu: [
-        {
-          label: 'Harry Potter',
-          click: () => callbacks.onSwitchCharacter('harry')
-        },
-        {
-          label: 'Mochi',
-          click: () => callbacks.onSwitchCharacter('mochi')
-        },
-        {
-          label: 'Neko',
-          click: () => callbacks.onSwitchCharacter('neko')
-        },
-        {
-          label: 'Dexter',
-          click: () => callbacks.onSwitchCharacter('dexter')
-        },
-        {
-          label: 'Elliot',
-          click: () => callbacks.onSwitchCharacter('elliot')
-        },
-        {
-          label: 'Byte',
-          click: () => callbacks.onSwitchCharacter('byte')
-        },
-        {
-          label: 'Clippy',
-          click: () => callbacks.onSwitchCharacter('clippy')
-        }
-      ]
-    },
-    { label: 'Reset Practice Desktop', click: callbacks.onResetSandbox },
-    { type: 'separator' },
-    { label: 'Quit Sweepie', click: callbacks.onQuit }
-  ]);
-
-  tray.setContextMenu(menu);
-  if (process.platform !== 'darwin') {
-    tray.on('click', callbacks.onOpenPanel);
-  }
+  // Built on demand so the ticks always match the current settings
+  const showMenu = () => void buildMenu().then((menu) => tray.popUpContextMenu(menu));
+  tray.on('click', isMac ? showMenu : openPanel);
+  tray.on('right-click', showMenu);
   return tray;
 }

@@ -170,7 +170,7 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
         sourcePath: dup.fullPath,
         fileName: dup.name,
         isDirectory: false,
-        reason: `Exact duplicate of "${group.keeper.name}" (SHA-256 verified)`,
+        reason: `Copy of ${group.keeper.name}`,
         sizeBytes: dup.sizeBytes,
         selected: true,
         duplicateGroupId: group.groupId,
@@ -234,8 +234,8 @@ export async function scanDesktop(options: ScanOptions): Promise<SweepPlan> {
         targetPath: planned.targetPath,
         category: planned.category,
         reason: planned.isFallback
-          ? `Unsure file type — sort into "${planned.category}" folder`
-          : `Sort into "${planned.category}" folder`,
+          ? `Unfamiliar type, goes in ${planned.category}`
+          : `Goes in ${planned.category}`,
         sizeBytes: entry.sizeBytes,
         selected: true,
         iconPos: findIconPos(entry)

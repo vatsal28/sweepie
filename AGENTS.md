@@ -1,6 +1,6 @@
 # AGENTS.md — Guide for AI Agents & Contributors
 
-Welcome! **Sweepie** is an open-source, cute animated desktop organizer built with **Electron + React + TypeScript + Vite**.
+Welcome! **Sweepie** is an open-source animated desktop organizer built with **Electron + React + TypeScript + Vite**.
 
 If you are an AI agent porting Sweepie to **macOS** (either extending this Electron app for macOS or creating a native Swift/AppKit version using the same assets and specs), read **[docs/MACOS_PORTING_GUIDE.md](./docs/MACOS_PORTING_GUIDE.md)** first.
 
@@ -36,7 +36,7 @@ sweepie/
 │       │   └── dexter/               # 32-bit pixel Forensic Neat-Freak + Broom
 │       ├── characters/               # Character registry, SpriteSheetRenderer, SVG Classic rigs
 │       ├── overlay/                  # Transparent click-through desktop companion stage & idle engine
-│       ├── panel/                    # Cozy pastel Dashboard UI (Tidy, Characters, Undo, Settings)
+│       ├── panel/                    # Main window (Desktop, History, Companion, Settings)
 │       └── utils/sound.ts            # Zero-dependency Web Audio sound synthesizer
 ├── assets/
 │   └── master-sheets/       # Original 1024x1024 4x4 chroma-keyed master sprite sheets (re-sliceable at any DPI)
@@ -56,6 +56,16 @@ sweepie/
 3. **Keep `src/core/` free of Electron and OS-specific imports** so all tests run headlessly via `npm test`.
 4. **Always default to Sandbox Mode** on first launch so new users and demo recorders can test safely before touching their real Desktop.
 5. **Zero-injection OS APIs only** — never read/write another system process's memory. Use documented Shell COM on Windows and documented AppleScript/JXA/AppKit/Foundation APIs on macOS.
+
+---
+
+## Interface Style
+
+- **Look like the system.** Use the system font, the user's accent color, real file icons and native menus. Every color in `src/renderer/styles/` has a light and a dark value.
+- **The companion is the only decoration.** No emoji as icons, no sparkles, no colored card borders, no stat tiles.
+- **Write plainly.** Say what happened in one short sentence in sentence case: "9 files put away". No emoji, trailing `~`, em dashes or implementation terms such as SHA-256. Personality belongs in the companions' `speechLines`.
+- **Problems stay on screen** until dismissed. Good news can fade.
+- **Respect Reduce Motion** with `prefersReducedMotion()` and the media query in `base.css`.
 
 ---
 

@@ -100,7 +100,7 @@ export function registerIpcHandlers(windows: AppWindows): {
 
   const getActiveRootDir = async (settings: SweepSettings): Promise<string> => {
     if (settings.mode === 'sandbox') {
-      return ensureSandboxDesktop(getSandboxDir());
+      return ensureSandboxDesktop(getSandboxDir(), process.platform);
     }
     return app.getPath('desktop');
   };
@@ -116,7 +116,7 @@ export function registerIpcHandlers(windows: AppWindows): {
       sendToOverlay({ type: 'set-sandbox-icons', sandboxIcons: [] });
       return [];
     }
-    const sandboxDir = await ensureSandboxDesktop(getSandboxDir());
+    const sandboxDir = await ensureSandboxDesktop(getSandboxDir(), process.platform);
     const icons = await buildSandboxIconLayout(sandboxDir, getOverlayWorkArea());
     sendToOverlay({ type: 'set-sandbox-icons', sandboxIcons: icons });
     return icons;
@@ -381,8 +381,8 @@ export function registerIpcHandlers(windows: AppWindows): {
     } else if (movedRecords.length > 0) {
       const singleAction = actions.length === 1 ? actions[0] : null;
       const summary = singleAction
-        ? `Sorted "${singleAction.fileName}" into ${singleAction.category}`
-        : `Sorted ${movedRecords.length} new file${movedRecords.length === 1 ? '' : 's'}`;
+        ? `Put “${singleAction.fileName}” in ${singleAction.category}.`
+        : `Put away ${movedRecords.length} new file${movedRecords.length === 1 ? '' : 's'}.`;
       sendToOverlay({
         type: 'sweep-finished',
         promptArrange: false,
@@ -545,10 +545,6 @@ export function registerIpcHandlers(windows: AppWindows): {
     sendToOverlay({ type: 'summon' });
   });
 
-  ipcMain.on('sweepie:spawn-dust-bunny', () => {
-    sendToOverlay({ type: 'spawn-dust-bunny' });
-  });
-
   ipcMain.handle('sweepie:get-settings', async () => {
     return loadSettings();
   });
@@ -571,7 +567,7 @@ export function registerIpcHandlers(windows: AppWindows): {
 
   const handleResetSandbox = async (): Promise<DesktopIconPoint[]> => {
     suppressWatcherUntil = Date.now() + 2500;
-    await resetSandboxDesktop(getSandboxDir());
+    await resetSandboxDesktop(getSandboxDir(), Date.now(), process.platform);
     await startDesktopWatcher();
     return refreshSandboxIcons();
   };
@@ -727,6 +723,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     }
 
     const successCount = session.records.filter((r) => r.status !== 'failed').length;
+    const failedCount = session.records.length - successCount;
     if (wasCancelled) {
       sendToOverlay({ type: 'reset-idle' });
       sendProgress({
@@ -740,9 +737,11 @@ export function registerIpcHandlers(windows: AppWindows): {
         type: 'sweep-finished',
         promptArrange: successCount > 0,
         summaryText:
-          successCount > 0
-            ? `All tidy! Cleaned ${successCount} item${successCount === 1 ? '' : 's'} ✨`
-            : 'Already sparkling clean! ✨'
+          failedCount > 0
+            ? `${successCount} put away. ${failedCount} couldn’t be moved.`
+            : successCount > 0
+              ? `Done. ${successCount} item${successCount === 1 ? '' : 's'} put away.`
+              : 'Nothing needed moving.'
       });
       sendProgress({
         phase: 'finished',
@@ -764,7 +763,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     const settings = await loadSettings();
 
     if (settings.mode === 'sandbox') {
-      const sandboxDir = await ensureSandboxDesktop(getSandboxDir());
+      const sandboxDir = await ensureSandboxDesktop(getSandboxDir(), process.platform);
       const workArea = getOverlayWorkArea();
       const rawIcons = await buildSandboxIconLayout(sandboxDir, workArea);
       const arrangedTargets = await computeNeatIconLayout({
@@ -810,8 +809,8 @@ export function registerIpcHandlers(windows: AppWindows): {
         type: 'arrange-completed',
         summaryText:
           movedCount > 0
-            ? `Lined up ${movedCount} icon${movedCount === 1 ? '' : 's'} nice & neat! ✨`
-            : 'Icons are already lined up neatly! ✨'
+            ? `Lined up ${movedCount} icon${movedCount === 1 ? '' : 's'}.`
+            : 'Your icons are already lined up.'
       });
       return { arrangedCount: movedCount, autoArrange: false };
     }
@@ -824,8 +823,8 @@ export function registerIpcHandlers(windows: AppWindows): {
         type: 'arrange-completed',
         summaryText:
           process.platform === 'darwin'
-            ? 'Enable Finder access in System Settings → Privacy → Automation to arrange icons.'
-            : 'Desktop icon positions unavailable.'
+            ? 'To line up icons, let Sweepie control Finder in System Settings > Privacy & Security > Automation.'
+            : 'Sweepie can’t read your icon positions.'
       });
       return { arrangedCount: 0, autoArrange: false };
     }
@@ -872,7 +871,7 @@ export function registerIpcHandlers(windows: AppWindows): {
     if (pendingMoves.length === 0) {
       sendToOverlay({
         type: 'arrange-completed',
-        summaryText: 'Icons are already lined up neatly! ✨'
+        summaryText: 'Your icons are already lined up.'
       });
       return { arrangedCount: 0, autoArrange: false };
     }
@@ -952,9 +951,9 @@ export function registerIpcHandlers(windows: AppWindows): {
       type: 'arrange-completed',
       summaryText: isAutoArrange
         ? process.platform === 'darwin'
-          ? 'Finder Sort By is already keeping them lined up! ✨'
-          : 'Windows Auto-Arrange is already keeping them lined up! ✨'
-        : `Lined up ${positionedTotal} icon${positionedTotal === 1 ? '' : 's'} nice & neat! ✨`
+          ? 'Finder is already sorting your icons.'
+          : 'Windows is already arranging your icons.'
+        : `Lined up ${positionedTotal} icon${positionedTotal === 1 ? '' : 's'}.`
     });
     return { arrangedCount: isAutoArrange ? 0 : positionedTotal, autoArrange: isAutoArrange };
   });
@@ -1021,41 +1020,30 @@ export function registerIpcHandlers(windows: AppWindows): {
     if (!target) {
       sendToOverlay({
         type: 'undo-completed',
-        summaryText: 'Nothing left to undo! ✨'
+        summaryText: 'Nothing to undo.'
       });
       return null;
     }
 
     const res = await performFullUndo(target.sessionId);
-    const parts: string[] = [];
-    if (res.restoredCount > 0) parts.push(`${res.restoredCount} moved`);
-    if (res.restoredTrashCount > 0) parts.push(`${res.restoredTrashCount} trashed`);
-    const restored =
-      parts.length > 0
-        ? `Undid! Restored ${parts.join(' + ')}${res.restoredIconPosCount > 0 ? ' & icon spots' : ''}`
-        : '';
-
-    const problems: string[] = [];
-    const inTrash = res.trashedNoteCount;
-    if (inTrash > 0) {
-      const trashName = process.platform === 'darwin' ? 'Trash' : 'Recycle Bin';
-      problems.push(
-        `${inTrash} file${inTrash === 1 ? ' may' : 's may'} still be in the ${trashName}`
-      );
+    const trashName = process.platform === 'darwin' ? 'Trash' : 'Recycle Bin';
+    const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`;
+    const outcome: string[] = [];
+    if (res.restoredCount > 0) outcome.push(`${files(res.restoredCount)} moved back.`);
+    if (res.restoredTrashCount > 0) {
+      outcome.push(`${files(res.restoredTrashCount)} back from the ${trashName}.`);
+    }
+    if (res.trashedNoteCount > 0) {
+      outcome.push(`${files(res.trashedNoteCount)} may still be in the ${trashName}.`);
     }
     if (res.errors.length > 0) {
-      problems.push(
-        `${res.errors.length} file${res.errors.length === 1 ? '' : 's'} could not be put back`
-      );
+      outcome.push(`${files(res.errors.length)} couldn’t be put back.`);
     }
 
-    const fullyUndone = problems.length === 0;
     sendToOverlay({
       type: 'undo-completed',
-      success: fullyUndone,
-      summaryText: fullyUndone
-        ? `${restored || 'Full Undo complete!'} ✨`
-        : [restored, ...problems].filter(Boolean).join('. ')
+      success: res.trashedNoteCount === 0 && res.errors.length === 0,
+      summaryText: outcome.join(' ') || 'Undone.'
     });
     notifyPanelDesktopChanged({ reason: 'undo' });
     return res;
@@ -1065,8 +1053,6 @@ export function registerIpcHandlers(windows: AppWindows): {
 
   ipcMain.handle('sweepie:undo-last-sweep', handleUndoLastSweep);
 
-  const CHARACTER_CYCLE = ['harry', 'mochi', 'neko', 'dexter', 'elliot', 'byte', 'clippy'];
-
   const switchCharacter = async (characterId: string) => {
     const current = await loadSettings();
     const updated: SweepSettings = { ...current, activeCharacterId: characterId };
@@ -1075,14 +1061,6 @@ export function registerIpcHandlers(windows: AppWindows): {
     sendToOverlay({ type: 'set-settings', settings: updated });
     notifyPanelSettingsChanged(updated);
   };
-
-  ipcMain.handle('sweepie:cycle-character', async () => {
-    const current = await loadSettings();
-    const idx = CHARACTER_CYCLE.indexOf(current.activeCharacterId);
-    const nextId = CHARACTER_CYCLE[(idx + 1) % CHARACTER_CYCLE.length];
-    await switchCharacter(nextId);
-    return nextId;
-  });
 
   ipcMain.handle('sweepie:list-custom-characters', async () => {
     return loadCustomCharacterPacks();

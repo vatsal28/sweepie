@@ -15,12 +15,12 @@ interface SampleFileSpec {
 const SAMPLE_CLUTTER: SampleFileSpec[] = [
   {
     name: 'Quarterly_Report.pdf',
-    content: '%PDF-1.4\nSweepie Demo Quarterly Report — Financial Summary 2026\n',
+    content: '%PDF-1.4\nQuarterly report, practice copy\n',
     ageDays: 4
   },
   {
     name: 'Quarterly_Report (1).pdf',
-    content: '%PDF-1.4\nSweepie Demo Quarterly Report — Financial Summary 2026\n',
+    content: '%PDF-1.4\nQuarterly report, practice copy\n',
     ageDays: 2
   },
   {
@@ -80,15 +80,34 @@ const SAMPLE_CLUTTER: SampleFileSpec[] = [
   }
 ];
 
+/** The same clutter under the names it would have on a Mac. */
+const MAC_NAMES: Record<string, string> = {
+  'Quarterly_Report.pdf': 'Quarterly Report.pdf',
+  'Quarterly_Report (1).pdf': 'Quarterly Report copy.pdf',
+  'Cat_Pic.png': 'Cat.png',
+  'Cat_Pic - Copy.png': 'Cat copy.png',
+  'Screenshot_2026_Design.png': 'Screenshot 2026-12-04 at 09.41.07.png',
+  'Screenshot_Old_Receipt.png': 'Screenshot 2026-10-19 at 18.22.40.png',
+  'OldGameSetup.exe': 'Old Game Installer.dmg',
+  'Project_Backup.zip': 'Project Backup.zip',
+  'Meeting_Notes.md': 'Meeting Notes.md',
+  'Unfinished_Download.crdownload': 'Unfinished Download.crdownload',
+  'Empty_Draft.txt': 'Empty Draft.txt',
+  'Empty Folder': 'untitled folder',
+  'My Favorite App.lnk': 'My Favorite Site.webloc'
+};
+
 export async function resetSandboxDesktop(
   sandboxDir = getSandboxDir(),
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  platform = 'win32'
 ): Promise<string> {
   await fs.rm(sandboxDir, { recursive: true, force: true });
   await fs.mkdir(sandboxDir, { recursive: true });
 
   for (const item of SAMPLE_CLUTTER) {
-    const target = path.join(sandboxDir, item.name);
+    const name = platform === 'darwin' ? (MAC_NAMES[item.name] ?? item.name) : item.name;
+    const target = path.join(sandboxDir, name);
     if (item.isDirectory) {
       await fs.mkdir(target, { recursive: true });
     } else {
@@ -105,7 +124,8 @@ export async function resetSandboxDesktop(
 }
 
 export async function ensureSandboxDesktop(
-  sandboxDir = getSandboxDir()
+  sandboxDir = getSandboxDir(),
+  platform = 'win32'
 ): Promise<string> {
   try {
     const entries = await fs.readdir(sandboxDir);
@@ -113,7 +133,7 @@ export async function ensureSandboxDesktop(
   } catch {
     // Does not exist yet
   }
-  return resetSandboxDesktop(sandboxDir);
+  return resetSandboxDesktop(sandboxDir, Date.now(), platform);
 }
 
 /**

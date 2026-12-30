@@ -1,0 +1,163 @@
+:root {
+  color-scheme: light dark;
+
+  /* System blue until the real accent colour arrives from the main process */
+  --accent: light-dark(#007aff, #0a84ff);
+  --on-accent: #fff;
+
+  --text: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.87));
+  --text-secondary: light-dark(rgb(0 0 0 / 0.56), rgb(255 255 255 / 0.58));
+  --separator: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.11));
+  --content: light-dark(#fff, #1e1e1e);
+  --sidebar: light-dark(#f0f0f0, #2a2a2a);
+  --group: light-dark(rgb(0 0 0 / 0.028), rgb(255 255 255 / 0.045));
+  --hover: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+  --pressed: light-dark(rgb(0 0 0 / 0.11), rgb(255 255 255 / 0.14));
+  --control: light-dark(#fff, rgb(255 255 255 / 0.17));
+  --control-edge: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.06)),
+    0 0.5px 1.5px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4));
+
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui,
+    sans-serif;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: default;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 1px;
+}
+
+.btn {
+  flex: none;
+  height: 22px;
+  padding: 0 11px;
+  border-radius: 6px;
+  background: var(--control);
+  box-shadow: var(--control-edge);
+  white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--control), var(--text) 12%);
+}
+
+.btn-default {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-default:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent), black 14%);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  opacity: 0.4;
+}
+
+.file-icon,
+.file-icon img {
+  display: block;
+  flex: none;
+  width: var(--icon-size, 28px);
+  height: var(--icon-size, 28px);
+  object-fit: contain;
+}
+
+/* Pixel art */
+
+.sprite-wrapper {
+  position: relative;
+  display: flex;
+}
+
+.sprite-ground-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 18%;
+  width: 64%;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.28), transparent 72%);
+}
+
+.custom-sprite-box {
+  position: relative;
+}
+
+.custom-sprite-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.sprite-state-walk .custom-sprite-box {
+  animation: sprite-hop 0.32s ease-in-out infinite;
+}
+
+.sprite-state-sweep .custom-sprite-box {
+  animation: sprite-hop 0.28s ease-in-out infinite;
+}
+
+.sprite-state-celebrate .custom-sprite-box {
+  --hop: 12px;
+  animation: sprite-hop 0.44s ease-in-out infinite;
+}
+
+.sprite-activity-broom .custom-sprite-box {
+  --hop: 9px;
+  animation-duration: 0.8s;
+}
+
+.sprite-activity-cast .custom-sprite-box {
+  animation: none;
+}
+
+@keyframes sprite-hop {
+  50% {
+    translate: 0 calc(-1 * var(--hop, 4px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

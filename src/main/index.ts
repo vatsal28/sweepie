@@ -1,6 +1,9 @@
-import { app, Menu, Tray } from 'electron';
+import { app, ipcMain, type Tray } from 'electron';
+import path from 'node:path';
 import { loadSettings } from '../core/config';
 import { registerIpcHandlers } from './ipc';
+import { buildSweepieMenu, installApplicationMenu, type MenuActions } from './menus';
+import { registerNativeAssets } from './nativeAssets';
 import { createAppTray } from './tray';
 import {
   createOverlayWindow,
@@ -8,6 +11,9 @@ import {
   focusPanelWindow,
   type AppWindows
 } from './windows';
+
+// Otherwise menus say "About sweepie" when running from source
+app.setName('Sweepie');
 
 const isQuittingRef = { value: false };
 let tray: Tray | null = null;
@@ -19,105 +25,50 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (windows) {
-      focusPanelWindow(windows.panel);
-    }
-  });
-
-  app.on('activate', () => {
-    if (windows) {
-      focusPanelWindow(windows.panel);
-    }
-  });
+  const focusPanel = () => {
+    if (windows) focusPanelWindow(windows.panel);
+  };
+  app.on('second-instance', focusPanel);
+  app.on('activate', focusPanel);
 
   app.whenReady().then(async () => {
-    if (process.platform === 'darwin') {
-      // Provide standard macOS Cmd+Q / Cmd+W / Edit shortcuts in the top menu bar
-      Menu.setApplicationMenu(
-        Menu.buildFromTemplate([
-          {
-            label: app.name,
-            submenu: [
-              { role: 'about' },
-              { type: 'separator' },
-              { role: 'hide' },
-              { role: 'hideOthers' },
-              { role: 'unhide' },
-              { type: 'separator' },
-              {
-                label: 'Quit Sweepie',
-                accelerator: 'Command+Q',
-                click: () => {
-                  isQuittingRef.value = true;
-                  app.quit();
-                }
-              }
-            ]
-          },
-          {
-            label: 'Edit',
-            submenu: [
-              { role: 'undo' },
-              { role: 'redo' },
-              { type: 'separator' },
-              { role: 'cut' },
-              { role: 'copy' },
-              { role: 'paste' },
-              { role: 'selectAll' }
-            ]
-          },
-          {
-            label: 'Window',
-            submenu: [{ role: 'minimize' }, { role: 'close' }]
-          }
-        ])
-      );
-    } else {
-      // Strip Electron's default File/Edit/View menu bar globally so frameless windows never show a white bar
-      Menu.setApplicationMenu(null);
+    if (process.platform === 'darwin' && !app.isPackaged) {
+      app.dock?.setIcon(path.join(__dirname, '../../build/icon.png'));
     }
 
     const initialSettings = await loadSettings();
     const overlay = createOverlayWindow();
-    const panel = createPanelWindow(
-      isQuittingRef,
-      !initialSettings.startHiddenToCompanion
-    );
+    const panel = createPanelWindow(isQuittingRef, !initialSettings.startHiddenToCompanion);
     windows = { overlay, panel };
 
     const controller = registerIpcHandlers(windows);
     disposeIpc = controller.dispose;
+    registerNativeAssets([overlay, panel]);
 
-    tray = createAppTray({
-      onQuickSweep: () => {
-        controller.sendToOverlay({ type: 'trigger-quick-sweep' });
+    const actions: MenuActions = {
+      sweep: () => controller.sendToOverlay({ type: 'trigger-quick-sweep' }),
+      undoLastSweep: () => void controller.undoLastSweep(),
+      openPanel: focusPanel,
+      openSettings: () => {
+        focusPanel();
+        panel.webContents.send('sweepie:show-view', 'settings');
       },
-      onUndoLastSweep: () => {
-        void controller.undoLastSweep();
-      },
-      onOpenPanel: () => {
-        focusPanelWindow(panel);
-      },
-      onSummon: () => {
-        controller.sendToOverlay({ type: 'summon' });
-      },
-      onSpawnDustBunny: () => {
-        controller.sendToOverlay({ type: 'spawn-dust-bunny' });
-      },
-      onToggleQuietMode: () => {
-        void controller.toggleQuietMode();
-      },
-      onSwitchCharacter: (id) => {
-        void controller.switchCharacter(id);
-      },
-      onResetSandbox: () => {
-        void controller.resetSandbox();
-      },
-      onQuit: () => {
+      callCompanion: () => controller.sendToOverlay({ type: 'summon' }),
+      releaseDustBunny: () => controller.sendToOverlay({ type: 'spawn-dust-bunny' }),
+      toggleQuietMode: () => void controller.toggleQuietMode(),
+      switchCharacter: (id) => void controller.switchCharacter(id),
+      resetPractice: () => void controller.resetSandbox(),
+      quit: () => {
         isQuittingRef.value = true;
         app.quit();
       }
+    };
+    const buildMenu = async () => buildSweepieMenu(await loadSettings(), actions);
+
+    installApplicationMenu(actions);
+    tray = createAppTray(buildMenu, focusPanel);
+    ipcMain.on('sweepie:show-companion-menu', () => {
+      void buildMenu().then((menu) => menu.popup({ window: overlay }));
     });
   });
 

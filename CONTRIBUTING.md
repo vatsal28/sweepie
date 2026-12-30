@@ -1,6 +1,6 @@
-# Contributing to Sweepie ✨
+# Contributing to Sweepie
 
-Thank you for wanting to make **Sweepie** even cuter and more useful!
+Thanks for helping with **Sweepie**.
 
 ## Development Workflow
 

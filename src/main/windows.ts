@@ -1,4 +1,4 @@
-import { app, BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, nativeTheme, screen } from 'electron';
 import path from 'node:path';
 
 export interface AppWindows {
@@ -83,7 +83,9 @@ export function createOverlayWindow(): BrowserWindow {
     overlay.setMenuBarVisibility(false);
   }
   overlay.setAlwaysOnTop(true, 'floating');
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: isMac });
+  // Not over full-screen apps: besides covering films and calls, that flag makes macOS treat Sweepie
+  // as an accessory app, which takes away its Dock icon and menu bar.
+  overlay.setVisibleOnAllWorkspaces(true);
   overlay.setIgnoreMouseEvents(true, { forward: true });
 
   overlay.once('ready-to-show', applyClipShape);
@@ -104,19 +106,25 @@ export function createPanelWindow(
   showOnStartup = false
 ): BrowserWindow {
   const { workArea } = screen.getPrimaryDisplay();
-  const width = 540;
-  const height = 700;
+  const width = 760;
+  const height = 580;
 
   const panel = new BrowserWindow({
     x: Math.max(workArea.x + 24, workArea.x + workArea.width - width - 36),
     y: Math.max(workArea.y + 24, workArea.y + Math.floor((workArea.height - height) / 2)),
     width,
     height,
-    minWidth: 460,
-    minHeight: 560,
+    minWidth: 660,
+    minHeight: 440,
     title: 'Sweepie',
     autoHideMenuBar: true,
-    backgroundColor: '#f6f6f7',
+    ...(isMac
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 20, y: 19 },
+          vibrancy: 'sidebar' as const
+        }
+      : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff' }),
     show: false,
     webPreferences: {
       preload: getPreloadPath(),

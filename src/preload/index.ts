@@ -26,7 +26,6 @@ export interface SweepieBridge {
   listHistory: () => Promise<UndoSession[]>;
   undoSession: (sessionId: string) => Promise<UndoResult>;
   undoLastSweep: () => Promise<UndoResult | null>;
-  cycleCharacter: () => Promise<string>;
   resetSandbox: () => Promise<DesktopIconPoint[]>;
   getSandboxIcons: () => Promise<DesktopIconPoint[]>;
   listCustomCharacters: () => Promise<CharacterManifest[]>;
@@ -35,13 +34,23 @@ export interface SweepieBridge {
   openRecycleBin: () => Promise<void>;
   setOverlayIgnoreMouse: (ignore: boolean) => void;
   openPanel: () => void;
+  showCompanionMenu: () => void;
+  getFileIcons: (paths: string[], size: 'list' | 'desktop') => Promise<Record<string, string>>;
+  getAccentColor: () => Promise<string | null>;
   openPanelIfHidden: () => void;
   summonCompanion: () => void;
-  spawnDustBunny: () => void;
   onOverlayCommand: (listener: (cmd: OverlayCommand) => void) => () => void;
   onSweepProgress: (listener: (event: SweepProgressEvent) => void) => () => void;
   onDesktopChanged: (listener: (event: DesktopChangeEvent) => void) => () => void;
   onSettingsChanged: (listener: (settings: SweepSettings) => void) => () => void;
+  onAccentColorChanged: (listener: (color: string | null) => void) => () => void;
+  onShowView: (listener: (view: string) => void) => () => void;
+}
+
+function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
+  const handler = (_event: Electron.IpcRendererEvent, value: T) => listener(value);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
 }
 
 const api: SweepieBridge = {
@@ -58,7 +67,6 @@ const api: SweepieBridge = {
   listHistory: () => ipcRenderer.invoke('sweepie:list-history'),
   undoSession: (sessionId) => ipcRenderer.invoke('sweepie:undo-session', sessionId),
   undoLastSweep: () => ipcRenderer.invoke('sweepie:undo-last-sweep'),
-  cycleCharacter: () => ipcRenderer.invoke('sweepie:cycle-character'),
   resetSandbox: () => ipcRenderer.invoke('sweepie:reset-sandbox'),
   getSandboxIcons: () => ipcRenderer.invoke('sweepie:get-sandbox-icons'),
   listCustomCharacters: () => ipcRenderer.invoke('sweepie:list-custom-characters'),
@@ -68,33 +76,17 @@ const api: SweepieBridge = {
   setOverlayIgnoreMouse: (ignore) =>
     ipcRenderer.send('sweepie:overlay-ignore-mouse', ignore),
   openPanel: () => ipcRenderer.send('sweepie:open-panel'),
+  showCompanionMenu: () => ipcRenderer.send('sweepie:show-companion-menu'),
+  getFileIcons: (paths, size) => ipcRenderer.invoke('sweepie:get-file-icons', paths, size),
+  getAccentColor: () => ipcRenderer.invoke('sweepie:get-accent-color'),
   openPanelIfHidden: () => ipcRenderer.send('sweepie:open-panel-if-hidden'),
   summonCompanion: () => ipcRenderer.send('sweepie:summon-companion'),
-  spawnDustBunny: () => ipcRenderer.send('sweepie:spawn-dust-bunny'),
-  onOverlayCommand: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, cmd: OverlayCommand) =>
-      listener(cmd);
-    ipcRenderer.on('sweepie:overlay-command', handler);
-    return () => ipcRenderer.removeListener('sweepie:overlay-command', handler);
-  },
-  onSweepProgress: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, ev: SweepProgressEvent) =>
-      listener(ev);
-    ipcRenderer.on('sweepie:sweep-progress', handler);
-    return () => ipcRenderer.removeListener('sweepie:sweep-progress', handler);
-  },
-  onDesktopChanged: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, ev: DesktopChangeEvent) =>
-      listener(ev);
-    ipcRenderer.on('sweepie:desktop-changed', handler);
-    return () => ipcRenderer.removeListener('sweepie:desktop-changed', handler);
-  },
-  onSettingsChanged: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, settings: SweepSettings) =>
-      listener(settings);
-    ipcRenderer.on('sweepie:settings-changed', handler);
-    return () => ipcRenderer.removeListener('sweepie:settings-changed', handler);
-  }
+  onOverlayCommand: (listener) => subscribe('sweepie:overlay-command', listener),
+  onSweepProgress: (listener) => subscribe('sweepie:sweep-progress', listener),
+  onDesktopChanged: (listener) => subscribe('sweepie:desktop-changed', listener),
+  onSettingsChanged: (listener) => subscribe('sweepie:settings-changed', listener),
+  onAccentColorChanged: (listener) => subscribe('sweepie:accent-color', listener),
+  onShowView: (listener) => subscribe('sweepie:show-view', listener)
 };
 
 contextBridge.exposeInMainWorld('sweepie', api);

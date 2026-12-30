@@ -57,7 +57,7 @@ import clippySleep from '../assets/characters/clippy/sleep.png';
 export const MOCHI_MANIFEST: CharacterManifest = {
   id: 'mochi',
   name: 'Mochi',
-  tagline: 'Pastel Roomba companion ready to glide across your desktop',
+  tagline: 'A round little robot vacuum.',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -65,12 +65,12 @@ export const MOCHI_MANIFEST: CharacterManifest = {
   height: 112,
   accentColor: '#f472b6',
   speechLines: {
-    idle: ['Beep boop! Hanging out~ ✨', 'What are we working on today?', 'Cozy vibes on your screen!'],
-    walk: ['Rolling right over! 💨', 'Zoom zoom~', 'On my way!'],
-    inspect: ['Ooh, what is this?', 'Taking a closer look...'],
-    sweep: ['Whirrr~ ✨', 'Bye-bye mess!', 'Tucking this away!'],
-    celebrate: ['Mission complete! ✨🎉', 'Yay!! High five! ✨'],
-    sleep: ['Charging... zZz', 'Power nap mode~']
+    idle: ['Beep.', 'What are we working on?', 'Floor’s looking good.'],
+    walk: ['Rolling over.', 'On my way.', 'Beep beep, coming through.'],
+    inspect: ['What’s this?', 'Having a look.'],
+    sweep: ['Whirr.', 'In it goes.', 'Got it.'],
+    celebrate: ['All done. Beep.', 'That’s the lot.'],
+    sleep: ['Charging.', 'Zzz.']
   },
   sheets: {
     idle: { file: 'idle.png', frames: 4, fps: 3.2, url: mochiIdle },
@@ -85,7 +85,7 @@ export const MOCHI_MANIFEST: CharacterManifest = {
 export const NEKO_MANIFEST: CharacterManifest = {
   id: 'neko',
   name: 'Neko',
-  tagline: 'Tabby cat with a feather duster who loves naps and tidy desks',
+  tagline: 'A tabby with a feather duster.',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -93,12 +93,12 @@ export const NEKO_MANIFEST: CharacterManifest = {
   height: 116,
   accentColor: '#fb923c',
   speechLines: {
-    idle: ['Nyaa~ just vibing! 🐾', 'Purr... need a paw?', 'Pat me anytime~ ✨'],
-    walk: ['Pitter-patter! 🐾', 'Trotting over!', 'Here comes Neko!'],
-    inspect: ['Sniff sniff... what is that?', 'Ooh, shiny!'],
-    sweep: ['Swish swish~ ✨', 'Dusting it clean!', 'Neat as a whisker!'],
-    celebrate: ['Purr-fect!! 🐾✨', 'Nyaa! All done! 🎉'],
-    sleep: ['Purrr... zZz', 'Catnap time~']
+    idle: ['Mrrp.', 'Is that a warm laptop?', 'You may pet me.'],
+    walk: ['Coming, coming.', 'Pad, pad, pad.', 'Excuse me.'],
+    inspect: ['Sniff.', 'Can I sit on this?'],
+    sweep: ['Swish.', 'Off the table it goes.', 'Dusted.'],
+    celebrate: ['Done. Treats now.', 'I did that.'],
+    sleep: ['Zzz.', 'Do not disturb the cat.']
   },
   sheets: {
     idle: { file: 'idle.png', frames: 4, fps: 3.5, url: nekoIdle },
@@ -113,7 +113,7 @@ export const NEKO_MANIFEST: CharacterManifest = {
 export const DEXTER_MANIFEST: CharacterManifest = {
   id: 'dexter',
   name: 'Dexter',
-  tagline: 'Calm, methodical Miami forensic companion who appreciates precision',
+  tagline: 'Quiet, tidy and very thorough.',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -121,32 +121,12 @@ export const DEXTER_MANIFEST: CharacterManifest = {
   height: 118,
   accentColor: '#556b2f',
   speechLines: {
-    idle: [
-      "Tonight's the night...",
-      'Everything in its place.',
-      'Observing quietly.'
-    ],
-    walk: [
-      'Following the code...',
-      'On the move.',
-      'Checking the perimeter...'
-    ],
-    inspect: [
-      'Analyzing the evidence...',
-      'Curious detail...',
-      'Taking a closer look.'
-    ],
-    sweep: [
-      'Clean sweep. Zero trace. ✨',
-      'Bagging & tagging this mess.',
-      'Filing into evidence...'
-    ],
-    celebrate: [
-      'Not a single trace left. ✨',
-      'Case closed.',
-      'The code is satisfied. ✨'
-    ],
-    sleep: ['Off duty... zZz', 'Waiting for tonight... zZz']
+    idle: ['Tonight’s the night.', 'Everything in its place.', 'Just observing.'],
+    walk: ['Following the code.', 'On the move.', 'Checking the scene.'],
+    inspect: ['Let’s see the evidence.', 'Interesting pattern.', 'A closer look.'],
+    sweep: ['Clean. No trace.', 'Bagged and tagged.', 'Filed as evidence.'],
+    celebrate: ['Not a trace left.', 'Case closed.'],
+    sleep: ['Off duty.', 'Waiting for tonight.']
   },
   sheets: {
     idle: { file: 'idle.png', frames: 4, fps: 3.0, url: dexterIdle },
@@ -161,7 +141,7 @@ export const DEXTER_MANIFEST: CharacterManifest = {
 export const ELLIOT_MANIFEST: CharacterManifest = {
   id: 'elliot',
   name: 'Elliot',
-  tagline: 'Hoodie-up hacker companion watching over your machine from the shadows',
+  tagline: 'Hood up, watching the logs.',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -169,32 +149,12 @@ export const ELLIOT_MANIFEST: CharacterManifest = {
   height: 118,
   accentColor: '#22c55e',
   speechLines: {
-    idle: [
-      'Hello, friend.',
-      'Watching the system logs.',
-      'Control is an illusion...'
-    ],
-    walk: [
-      'Walking through ~/Desktop...',
-      'Checking the nodes...',
-      'Moving quietly.'
-    ],
-    inspect: [
-      'Inspecting the hash...',
-      'Analyzing metadata...',
-      'Interesting...'
-    ],
-    sweep: [
-      'Executing tidy.sh... ✨',
-      'Routing clutter to /dev/recycle_bin.',
-      'Patching the desktop...'
-    ],
-    celebrate: [
-      'System patched. ✨',
-      'Clean state restored.',
-      'Nicely done, friend.'
-    ],
-    sleep: ['Kernel standby... zZz', 'Offline... zZz']
+    idle: ['Hello, friend.', 'Reading the logs.', 'Control is an illusion.'],
+    walk: ['Moving quietly.', 'cd ~/Desktop', 'Don’t mind me.'],
+    inspect: ['Who put this here?', 'Checking the metadata.'],
+    sweep: ['Running tidy.sh', 'Patching the desktop.', 'Moved. No logs.'],
+    celebrate: ['Exit code 0.', 'Patched.'],
+    sleep: ['Going dark.', 'Offline.']
   },
   sheets: {
     idle: { file: 'idle.png', frames: 4, fps: 3.0, url: elliotIdle },
@@ -209,7 +169,7 @@ export const ELLIOT_MANIFEST: CharacterManifest = {
 export const BYTE_MANIFEST: CharacterManifest = {
   id: 'byte',
   name: 'Byte',
-  tagline: 'Playful Astro-Bot & WALL-E style hover droid with expressive cyan LED eyes',
+  tagline: 'A small robot that hovers.',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -217,30 +177,12 @@ export const BYTE_MANIFEST: CharacterManifest = {
   height: 116,
   accentColor: '#38bdf8',
   speechLines: {
-    idle: [
-      'Beep-boop! Standing by~ 🤖✨',
-      'Ready for your next quest!',
-      'Sensors detect good vibes!'
-    ],
-    walk: [
-      'Thrusters engaged! 🤖💨',
-      'Hovering right over~',
-      'Exploring sector!'
-    ],
-    inspect: [
-      'Scanning object... *beep*',
-      'Curious discovery!'
-    ],
-    sweep: [
-      'Compacting clutter! ✨',
-      'Energy sweep engaged! 🤖',
-      'Filing neatly~ *boop*'
-    ],
-    celebrate: [
-      '100% Optimal!! 🤖✨',
-      'Ta-da!! Directive complete! 🎉'
-    ],
-    sleep: ['Low battery... zZz', 'Standby mode~ zZz']
+    idle: ['Standing by.', 'Boop.', 'All systems normal.'],
+    walk: ['Thrusters on.', 'Hovering over.', 'New heading set.'],
+    inspect: ['Scanning.', 'Unknown object.'],
+    sweep: ['Compacting.', 'Filed.', 'Cargo secured.'],
+    celebrate: ['Directive complete.', 'Boop boop.'],
+    sleep: ['Low power mode.', 'Zzz.']
   },
   sheets: {
     idle: { file: 'idle.png', frames: 4, fps: 3.2, url: byteIdle },
@@ -255,7 +197,7 @@ export const BYTE_MANIFEST: CharacterManifest = {
 export const CLIPPY_MANIFEST: CharacterManifest = {
   id: 'clippy',
   name: 'Clippy',
-  tagline: 'Redeemed retro paperclip assistant—actually helpful this time!',
+  tagline: 'The paperclip, back for another try.',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -263,30 +205,12 @@ export const CLIPPY_MANIFEST: CharacterManifest = {
   height: 116,
   accentColor: '#eab308',
   speechLines: {
-    idle: [
-      "It looks like you're getting things done! ✨",
-      'Need a hand with anything?',
-      "I'm actually helpful now, promise!"
-    ],
-    walk: [
-      'Hopping right over! 📎',
-      'On my way!',
-      'Boing boing~'
-    ],
-    inspect: [
-      'Ooh, what do we have here?',
-      'Taking a quick peek!'
-    ],
-    sweep: [
-      'Dusting it spotless! ✨',
-      'Swish swish~ Redemption arc!',
-      'Filing neatly for you!'
-    ],
-    celebrate: [
-      'Redemption complete! 📎✨',
-      'Nailed it! 🎉'
-    ],
-    sleep: ['Screensaver mode... zZz', 'Paperclip nap... zZz']
+    idle: ['It looks like you’re working.', 'Need a hand?', 'I’ve changed, honestly.'],
+    walk: ['Coming over.', 'Boing.', 'On my way.'],
+    inspect: ['It looks like a file.', 'Would you like help with this?'],
+    sweep: ['Clipped.', 'Filing that for you.', 'See? Useful.'],
+    celebrate: ['It looks like we’re done.', 'Told you I could help.'],
+    sleep: ['Screensaver on.', 'Zzz.']
   },
   sheets: {
     idle: { file: 'idle.png', frames: 4, fps: 3.2, url: clippyIdle },
@@ -301,8 +225,7 @@ export const CLIPPY_MANIFEST: CharacterManifest = {
 export const HARRY_MANIFEST: CharacterManifest = {
   id: 'harry',
   name: 'Harry Potter',
-  tagline:
-    'Gryffindor wizard who flies his Nimbus 2000 to sweep files and casts spells to align icons',
+  tagline: 'Sweeps by broom and lines up icons by wand.',
   author: 'Sweepie Pixel Pack',
   kind: 'spritesheet',
   pixelated: true,
@@ -310,35 +233,12 @@ export const HARRY_MANIFEST: CharacterManifest = {
   height: 118,
   accentColor: '#b91c1c',
   speechLines: {
-    idle: [
-      'Lumos~ practicing charms! ✨',
-      'Catching the Golden Snitch! ⚡',
-      'Mischief managed~ 🪄',
-      'Studying Hogwarts spells...'
-    ],
-    walk: [
-      'Off across the desktop! ⚡',
-      'Following the Marauder’s Map~',
-      'On my way!'
-    ],
-    inspect: [
-      'Revelio! Let’s see what’s here... 🪄',
-      'Lumos Maxima! Scanning desktop ✨'
-    ],
-    sweep: [
-      'Nimbus 2000, full speed! 🧹⚡',
-      'Scourgify! Sweeping it spotless ✨',
-      'Swooping in to sort! ⚡'
-    ],
-    celebrate: [
-      'Mischief managed! ⚡✨',
-      '10 points to Gryffindor! 🦁🎉',
-      'Spotless desktop! Expecto Tidy-num! ✨'
-    ],
-    sleep: [
-      'Resting in Gryffindor Tower... zZz',
-      'Nox... nap time~ zZz'
-    ]
+    idle: ['Lumos.', 'Seen a Snitch go past?', 'I should be revising.'],
+    walk: ['Mounting up.', 'Checking the map.', 'On my way.'],
+    inspect: ['Revelio.', 'What have we here?'],
+    sweep: ['Scourgify!', 'Coming in to land.', 'Up!'],
+    celebrate: ['Mischief managed.', 'Ten points to Gryffindor.'],
+    sleep: ['Nox.', 'Back to the common room.']
   },
   sheets: {
     idle: { file: 'idle.png', frames: 8, fps: 2.2, url: harryIdle },
@@ -369,7 +269,7 @@ export function pickSpeechLine(
   state: CharacterState
 ): string {
   const pool = manifest.speechLines?.[state];
-  if (!pool || pool.length === 0) return 'Tidying up~ ✨';
+  if (!pool || pool.length === 0) return 'Tidying up.';
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -378,8 +278,9 @@ export interface CharacterAvatarProps {
   state: CharacterState;
   facing?: 'left' | 'right';
   size?: number;
-  isHovered?: boolean;
   activity?: CharacterActivity;
+  /** Set to false to hold the first frame. */
+  playing?: boolean;
 }
 
 export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
@@ -387,7 +288,8 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
   state,
   facing = 'right',
   size,
-  activity = 'normal'
+  activity = 'normal',
+  playing
 }) => {
   return (
     <SpriteSheetRenderer
@@ -396,6 +298,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
       facing={facing}
       size={size}
       activity={activity}
+      playing={playing}
     />
   );
 };
