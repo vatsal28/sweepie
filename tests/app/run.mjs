@@ -47,6 +47,8 @@ async function open(scheme, scale, savedSettings) {
   };
   const panel = await find('#/panel');
   const overlay = await find('#/overlay');
+  // The window's own buttons follow this, not the page's color scheme
+  await app.evaluate(({ nativeTheme }, source) => (nativeTheme.themeSource = source), scheme);
   const pageErrors = [];
   for (const page of [panel, overlay]) {
     page.on('pageerror', (err) => pageErrors.push(err.message));
@@ -62,17 +64,21 @@ async function open(scheme, scale, savedSettings) {
   return { app, home, desktop, panel, overlay, picture, settings, pageErrors };
 }
 
-/** The whole screen, because the title bar and the window's own effects aren't part of the page. */
-function screenPicture(name) {
+/**
+ * The whole screen, because the title bar's buttons aren't part of the page. Returns the color at
+ * one point of it.
+ */
+function screenPicture(name, { x, y }) {
   const script =
     'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ' +
     '$b = [Windows.Forms.SystemInformation]::VirtualScreen; ' +
     '$i = New-Object Drawing.Bitmap $b.Width, $b.Height; ' +
     '[Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); ' +
-    '$i.Save($env:TARGET)';
-  execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
-    env: { ...process.env, TARGET: path.join(pictures, `${name}.png`) }
-  });
+    '$i.Save($env:TARGET); $i.GetPixel($env:X, $env:Y).Name';
+  return execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
+    env: { ...process.env, TARGET: path.join(pictures, `${name}.png`), X: x, Y: y },
+    encoding: 'utf8'
+  }).trim();
 }
 
 /** Anything wider than its box, or cut off without an ellipsis. */
@@ -114,6 +120,10 @@ async function welcome({ panel, overlay, picture, home, desktop, settings }) {
     )
   );
   report('Practice icon pixels', iconSizes.join(', '));
+  if (isWindows) {
+    const folder = overlay.locator('.desktop-icon', { hasText: 'Empty Folder' }).locator('img');
+    assert.match(await folder.getAttribute('src'), /^data:image\/svg/, 'a folder looks like a folder');
+  }
   const before = practiceFiles();
   await next();
   await heading('put away');
@@ -155,7 +165,7 @@ async function holdOpen(file) {
   return () => new Promise((resolve) => (child.once('exit', resolve), child.kill()));
 }
 
-async function realSweep({ panel, picture, desktop }) {
+async function realSweep({ panel, overlay, picture, desktop }) {
   const write = (name, text) => fs.writeFileSync(path.join(desktop, name), text);
   write('Café menu.pdf', 'menu');
   write('履歴書.docx', 'cv');
@@ -181,17 +191,28 @@ async function realSweep({ panel, picture, desktop }) {
   await picture('left-behind');
   await panel.click('.notice-problem .btn');
 
+  const lineUp = overlay.locator('.companion-prompt', { hasText: 'Line up' });
+  assert.equal(await lineUp.count(), 1);
   await panel.click('.sidebar nav button:has-text("History")');
   await panel.click('.history-row .btn:has-text("Undo")');
   await panel.locator('.history-row').first().filter({ hasText: 'Undone' }).waitFor({ timeout: 60_000 });
   await picture('history');
   assert.deepEqual(fs.readdirSync(desktop).sort(), before, 'undo puts every real file back');
+  assert.equal(await lineUp.count(), 0, 'nothing is left to line up');
   assert.equal(await panel.locator('.notice-problem').count(), 0);
   report('Real sweep and undo', `${before.join(', ')} all back where they were`);
 }
 
 async function lookAround({ app, panel, overlay, picture }, scheme) {
-  screenPicture(`${scheme}-screen`);
+  const corner = await app.evaluate(({ BrowserWindow, screen }) => {
+    const panelWindow = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('#/panel'));
+    const { x, y, width } = panelWindow.getBounds();
+    const scale = screen.getPrimaryDisplay().scaleFactor;
+    return { x: Math.round((x + width - 130) * scale), y: Math.round((y + 5) * scale) };
+  });
+  const behindButtons = screenPicture(`${scheme}-screen`, corner);
+  report('Behind the window buttons', behindButtons);
+  assert.equal(behindButtons, scheme === 'dark' ? 'ff202020' : 'fff3f3f3');
   const cutOff = {};
   for (const name of ['Desktop', 'History', 'Reminders', 'Companion', 'Settings']) {
     await panel.click(`.sidebar nav button:has-text("${name}")`);

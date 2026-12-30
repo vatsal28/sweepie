@@ -589,6 +589,7 @@
   .callout,
   .companion-thumb,
   input,
+  input:is([type='text'], [type='number'], [type='time']),
   select {
     border: 1px solid ButtonBorder;
   }

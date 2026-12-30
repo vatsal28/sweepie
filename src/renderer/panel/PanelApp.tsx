@@ -218,6 +218,7 @@ export const PanelApp: React.FC = () => {
   const undo = async (sessionId: string) => {
     setUndoingId(sessionId);
     setProblem(null);
+    setOfferLineUp(false);
     try {
       const res: UndoResult = await window.sweepie.undoSession(sessionId);
       const back = res.restoredCount + res.restoredTrashCount;

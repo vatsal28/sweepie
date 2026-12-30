@@ -1043,6 +1043,7 @@ export function registerIpcHandlers(windows: AppWindows): {
 
   const performFullUndo = async (sessionId: string) => {
     suppressWatcherUntil = Date.now() + 7000;
+    sendToOverlay({ type: 'dismiss-arrange-prompt' });
     const result = await undoSession(sessionId, undefined, {
       restoreTrashFn: restoreFromSystemTrash,
       restoreIconPositionsFn: async (positions) => {

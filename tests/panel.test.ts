@@ -255,11 +255,20 @@ describe('history', () => {
       trashedNoteCount: 2,
       errors: []
     });
+    const session = {
+      records: [{ actionId: 'sort', kind: 'sort', sourcePath: '/d/Lease.pdf', status: 'moved' }]
+    } as UndoSession;
+    await act(async () =>
+      emitProgress({ phase: 'finished', currentIndex: 1, total: 1, session })
+    );
+    expect(host.textContent).toContain('Line up the icons');
     await openView('History');
     await click(host.querySelector('.history-row .btn')!);
     expect(host.querySelector('[role="alert"] p')!.textContent).toBe(
       '2 files may still be in the Trash.'
     );
+    await openView('Desktop');
+    expect(host.textContent).not.toContain('Line up the icons');
   });
 });
 
