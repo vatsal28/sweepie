@@ -14,9 +14,9 @@ const pictures = path.join(here, '../../test-results/app');
 const isWindows = process.platform === 'win32';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Shows up on the GitHub checks page as well as in the log. */
-const report = (title, detail) =>
-  console.log(process.env.GITHUB_ACTIONS ? `::notice title=${title}::${detail}` : `${title}: ${detail}`);
+/** What the current check has found so far. GitHub shows ten notes per step, so each check gets one. */
+let findings = [];
+const report = (title, detail) => findings.push(`${title}: ${detail}`);
 
 async function open(scheme, scale, savedSettings) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sweepie-home-'));
@@ -161,14 +161,17 @@ async function realSweep({ panel, picture, desktop }) {
   await panel.waitForSelector('.action-row:has-text("Budget")');
   await picture('desktop');
   const release = await holdOpen(path.join(desktop, 'Budget.xlsx'));
-
-  await panel.click('.sweep-bar .btn-default');
-  await panel.waitForSelector('.notice-problem', { timeout: 90_000 });
+  try {
+    await panel.click('.sweep-bar .btn-default');
+    await panel.waitForSelector('.notice-problem', { timeout: 90_000 });
+    await panel.waitForSelector('.sweep-bar .btn-default', { timeout: 30_000 });
+  } finally {
+    await release();
+  }
   const problem = await panel.textContent('.notice-problem p');
   assert.match(problem, /“Budget\.xlsx” couldn’t be moved\. If it’s open in another app/);
   report('A file open in another app', problem);
   await picture('left-behind');
-  await release();
   await panel.click('.notice-problem .btn');
 
   await panel.click('.sidebar nav button:has-text("History")');
@@ -248,23 +251,35 @@ async function reminder({ panel, overlay, picture }) {
 fs.rmSync(pictures, { recursive: true, force: true });
 fs.mkdirSync(pictures, { recursive: true });
 
+/** Shows up on the GitHub checks page as well as in the log. */
+function say(level, title) {
+  const detail = findings.map((line) => line.replace(/\s*\n\s*/g, ' '));
+  if (process.env.GITHUB_ACTIONS) console.log(`::${level} title=${title}::${detail.join('%0A')}`);
+  else console.log([title, ...detail].join('\n  '));
+}
+
 async function check(name, scheme, scale, steps, savedSettings) {
+  findings = [];
   const run = await open(scheme, scale, savedSettings);
   try {
     await steps(run);
     assert.deepEqual(run.pageErrors, []);
-    report(`${name}, ${scheme} at ${scale * 100}%`, 'passed');
+    say('notice', `${name} passed, ${scheme} at ${scale * 100}%`);
   } catch (err) {
     await run.picture('failed').catch(() => undefined);
     const heading = await run.panel.textContent('h1').catch(() => 'no window');
     const problem = await run.panel.locator('[role=alert]').allTextContents().catch(() => []);
-    const line = `${err.message} | on “${heading}” | shown: ${problem.join(' ')} | page errors: ${run.pageErrors.join(' ')}`;
-    console.log(`::error title=${name} (${scheme})::${line.replace(/\s*\n\s*/g, ' ')}`);
+    report('Stopped', `${err.message} | on “${heading}” | shown: ${problem.join(' ')} | page errors: ${run.pageErrors.join(' ')}`);
+    say('error', `${name} failed, ${scheme} at ${scale * 100}%`);
     process.exitCode = 1;
   } finally {
     await run.app.evaluate(({ app }) => app.exit()).catch(() => undefined);
     await wait(500);
-    fs.rmSync(run.home, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    try {
+      fs.rmSync(run.home, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    } catch (err) {
+      console.log(`Left ${run.home} behind: ${err.message}`);
+    }
   }
 }
 

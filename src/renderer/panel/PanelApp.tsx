@@ -124,9 +124,9 @@ export const PanelApp: React.FC = () => {
         setSweeping(false);
         if (event.phase === 'finished') {
           setOfferLineUp(event.session?.records.some((r) => r.status !== 'failed') ?? false);
-          const failures = event.session && describeFailures(event.session, isWindows());
-          if (failures) setProblem(failures);
         }
+        const failures = event.session && describeFailures(event.session, isWindows());
+        if (failures) setProblem(failures);
         void refreshHistory();
         void runScan();
       }),
@@ -207,9 +207,8 @@ export const PanelApp: React.FC = () => {
     setSweeping(true);
     try {
       const session = await window.sweepie.executeSweep(plan.actions);
-      const failed = session.records.filter((r) => r.status === 'failed').length;
-      notify(`${countOf(session.records.length - failed, 'file')} put away`);
-      if (failed > 0) setProblem(`${countOf(failed, 'file')} couldn’t be moved.`);
+      const moved = session.records.filter((r) => r.status !== 'failed').length;
+      notify(`${countOf(moved, 'file')} put away`);
     } catch (err) {
       setProblem(errorText(err));
       setSweeping(false);

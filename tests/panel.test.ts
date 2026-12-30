@@ -6,6 +6,7 @@ import type {
   DesktopChangeEvent,
   SweepAction,
   SweepPlan,
+  SweepProgressEvent,
   SweepSettings,
   UndoResult,
   UndoSession
@@ -56,6 +57,7 @@ let saved: SweepSettings[];
 let undoSession: () => Promise<UndoResult>;
 let executeSweep: () => Promise<UndoSession>;
 let emitDesktopChange: (event: DesktopChangeEvent) => void;
+let emitProgress: (event: SweepProgressEvent) => void;
 let showView: (view: string) => void;
 
 const row = (fileName: string) =>
@@ -81,7 +83,10 @@ beforeEach(async () => {
     scanDesktop: async () => PLAN,
     listHistory: async () => [],
     listCustomCharacters: async () => [],
-    onSweepProgress: () => unsubscribe,
+    onSweepProgress: (listener: typeof emitProgress) => {
+      emitProgress = listener;
+      return unsubscribe;
+    },
     onSettingsChanged: () => unsubscribe,
     getFileIcons: async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, `icon:${p}`])),
     onShowView: (listener: typeof showView) => {
@@ -201,6 +206,24 @@ describe('Tidy list', () => {
 
   it('shows the icon the system uses for each file', () => {
     expect(row('Lease.pdf').querySelector('img')!.getAttribute('src')).toBe('icon:/d/Lease.pdf');
+  });
+
+  it('names the file a sweep had to leave behind', async () => {
+    executeSweep = async () => {
+      const session = {
+        records: [
+          { actionId: 'dup', kind: 'duplicate', sourcePath: '/d/Lease (1).pdf', status: 'trashed' },
+          { actionId: 'sort', kind: 'sort', sourcePath: '/d/Lease.pdf', status: 'failed' }
+        ]
+      } as UndoSession;
+      emitProgress({ phase: 'finished', currentIndex: 2, total: 2, session });
+      return session;
+    };
+    await click(host.querySelector('.sweep-bar .btn-default')!);
+    expect(host.querySelector('.notice-problem p')!.textContent).toBe(
+      '“Lease.pdf” couldn’t be moved.'
+    );
+    expect(host.querySelector('.toolbar-title p')!.textContent).toBe('1 file put away');
   });
 
   it('keeps a failed sweep on screen, without the wrapper Electron adds', async () => {
